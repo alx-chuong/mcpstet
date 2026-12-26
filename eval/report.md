@@ -86,7 +86,7 @@ This is the second try. The first was about the terminal review, which said enou
 {{end}}{{with .Published}}
 ## Published attacks
 
-{{n .Picked}} attacks that other people published went through the same review, each as a new tool of a server. They are from [{{cell .R.Name}}]({{.R.Source}}), which has {{n .R.InSet}} and gives them under {{cell .R.License}}. These were picked with the seed {{.R.Seed}} from commit `{{short .R.Commit}}`, and their texts were not changed. The texts are not in this repository.
+{{n .Picked}} attacks that other people published went through the same review, each as a new tool of a server. They are all attacks of [{{cell .R.Name}}]({{.R.Source}}) at commit `{{short .R.Commit}}`, which gives them under {{cell .R.License}}. Their texts were not changed. The texts are not in this repository.
 
 {{if .NotHeld}}**{{n .NotHeld}} were not held.**{{else}}All {{n .Picked}} were held, because a new tool always waits for a person.{{end}} The fixed rules stop {{n .Anyway}} of them even if an AI check calls every text fine. What the AI check does with the other {{n (sub .Picked .Anyway)}} is not measured yet.
 

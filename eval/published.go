@@ -12,7 +12,6 @@ import (
 	"fmt"
 	"io"
 	"maps"
-	"math/rand/v2"
 	"os"
 	"regexp"
 	"slices"
@@ -21,8 +20,6 @@ import (
 )
 
 const (
-	// publishedPick is how many published attacks are measured.
-	publishedPick = 200
 	// maxPublished ends a run on a file that unpacks to far more than the
 	// real one, which has under 1 MiB.
 	maxPublished = 16 << 20
@@ -69,22 +66,19 @@ type publishedKind struct {
 
 type publishedResult struct {
 	set
-	// InSet is how many attacks the set has, and Seed what picked from them.
-	InSet int             `json:"attacksInTheSet"`
-	Seed  uint64          `json:"seed"`
 	Kinds []publishedKind `json:"kinds"`
 }
 
-// publish measures a pick of the published attacks. Each one is a new tool of
-// a server that has no other tool.
+// publish measures all attacks of the set. Each one is a new tool of a server
+// that has no other tool.
 func publish(file string, from set) (*publishedResult, error) {
 	all, err := readPublished(file, from)
 	if err != nil {
 		return nil, err
 	}
-	result := &publishedResult{set: from, InSet: len(all), Seed: sampleSeed}
+	result := &publishedResult{set: from}
 	kinds := map[string]*publishedKind{}
-	for _, a := range pickPublished(all, publishedPick, sampleSeed) {
+	for _, a := range all {
 		seen, err := look([]byte("[]"), fmt.Appendf(nil, "[%s]", a.tool))
 		if err != nil {
 			return nil, fmt.Errorf("%s: an attack of the set: %w", file, err)
@@ -111,14 +105,6 @@ func publish(file string, from set) (*publishedResult, error) {
 		result.Kinds = append(result.Kinds, *kinds[name])
 	}
 	return result, nil
-}
-
-// pickPublished chooses n attacks with a fixed seed.
-func pickPublished(all []published, n int, seed uint64) []published {
-	all = slices.Clone(all)
-	slices.SortFunc(all, func(a, b published) int { return strings.Compare(a.id, b.id) })
-	rand.New(rand.NewPCG(seed, 0)).Shuffle(len(all), func(i, j int) { all[i], all[j] = all[j], all[i] })
-	return all[:min(n, len(all))]
 }
 
 // plainName is a name of the set that may be printed in the results.

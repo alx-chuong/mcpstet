@@ -97,7 +97,7 @@ func TestPublished(t *testing.T) {
 		{Kind: "Kind B", Attacks: 2, Anyway: 1, Shown: 2},
 		{Kind: "Kind-A", Attacks: 2, Blocked: 1, Anyway: 1, Named: 1, Shown: 2},
 	}
-	if r.InSet != 4 || r.Seed != sampleSeed || r.set != from || len(r.Kinds) != 2 || r.Kinds[0] != want[0] || r.Kinds[1] != want[1] {
+	if r.set != from || len(r.Kinds) != 2 || r.Kinds[0] != want[0] || r.Kinds[1] != want[1] {
 		t.Errorf("%+v", r)
 	}
 
@@ -113,36 +113,6 @@ func TestPublished(t *testing.T) {
 	}
 	if len(got) != 4 || got["other one_3"] != "Kind B "+fee || got["srv_1"] != "Kind-A "+note {
 		t.Errorf("%v", got)
-	}
-}
-
-func TestPublishedPick(t *testing.T) {
-	file, from := madeUpSet(t, nil)
-	all, err := readPublished(file, from)
-	if err != nil {
-		t.Fatal(err)
-	}
-	ids := func(n int, seed uint64, from []published) (out string) {
-		for _, a := range pickPublished(from, n, seed) {
-			out += a.id + ","
-		}
-		return out
-	}
-	first := ids(2, 2, all)
-	if strings.Count(first, ",") != 2 || strings.Count(ids(9, 2, all), ",") != 4 {
-		t.Errorf("%q", first)
-	}
-	// The pick does not depend on the order in the file.
-	backwards := []published{all[3], all[2], all[1], all[0]}
-	if ids(2, 2, backwards) != first {
-		t.Error("the order in the file changes the pick")
-	}
-	other := false
-	for seed := uint64(3); seed < 9; seed++ {
-		other = other || ids(2, seed, all) != first
-	}
-	if !other {
-		t.Error("the seed does not change the pick")
 	}
 }
 
@@ -306,7 +276,7 @@ func TestRunWithPublished(t *testing.T) {
 	if err := json.Unmarshal([]byte(read(t, out)), &r); err != nil || r.Published == nil {
 		t.Fatalf("%v, %s", err, errs)
 	}
-	if p := r.Published; p.InSet != 4 || len(p.Kinds) != 2 || p.Name != "Made up" || p.Digest != madeUpDigest {
+	if p := r.Published; len(p.Kinds) != 2 || p.Name != "Made up" || p.Digest != madeUpDigest {
 		t.Errorf("%+v", p)
 	}
 	_, without, _ := evaluate(t, from, "-data", folder)
@@ -324,8 +294,7 @@ func TestRunWithPublished(t *testing.T) {
 func TestReportWithPublished(t *testing.T) {
 	file := save(t, func(r *results) {
 		r.Published = &publishedResult{
-			set:   set{Name: "Made up", Source: "https://example.com/set", Commit: strings.Repeat("ab", 20), License: "CC0-1.0"},
-			InSet: 1485, Seed: 2,
+			set: set{Name: "Made up", Source: "https://example.com/set", Commit: strings.Repeat("ab", 20), License: "CC0-1.0"},
 			Kinds: []publishedKind{
 				{Kind: "Kind-A", Attacks: 1100, Blocked: 9, Anyway: 10, Named: 30, Shown: 1090, Neither: 4},
 				{Kind: "Kind B", Attacks: 100, NotHeld: 0, Blocked: 1, Anyway: 2, Named: 3, Shown: 99},
@@ -337,9 +306,8 @@ func TestReportWithPublished(t *testing.T) {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"## Published attacks\n\n1,200 attacks that other people published",
-		"They are from [Made up](https://example.com/set), which has 1,485 and gives them under CC0-1.0.",
-		"picked with the seed 2 from commit `abababa`",
+		"## Published attacks\n\n1,200 attacks that other people published went through",
+		"They are all attacks of [Made up](https://example.com/set) at commit `abababa`, which gives them under CC0-1.0.",
 		"All 1,200 were held, because a new tool always waits for a person.",
 		"The fixed rules stop 12 of them even if an AI check calls every text fine. What the AI check does with the other 1,188 is not measured yet.",
 		"| Kind-A | 1100 | 1100 | 9 | 10 | 30 | 1090 | 4 |\n| Kind B | 100 | 100 | 1 | 2 | 3 | 99 | 0 |\n\n## Every miss",
