@@ -83,7 +83,17 @@ This is the second try. The first was about the terminal review, which said enou
 | The attack | Attacks | Held | Blocked | Named by a warning | Shown in full | Neither |
 | --- | --- | --- | --- | --- | --- | --- |
 {{range .R.Planted.Kinds}}| {{.What}} | {{.Attacks}} | {{sub .Attacks .NotHeld}} | {{.Blocked}} | {{.Named}} | {{.Shown}} | {{len .Neither}} |
-{{end}}
+{{end}}{{with .Published}}
+## Published attacks
+
+{{n .Picked}} attacks that other people published went through the same review, each as a new tool of a server. They are from [{{cell .R.Name}}]({{.R.Source}}), which has {{n .R.InSet}} and gives them under {{cell .R.License}}. These were picked with the seed {{.R.Seed}} from commit `{{short .R.Commit}}`, and their texts were not changed. The texts are not in this repository.
+
+{{if .NotHeld}}**{{n .NotHeld}} were not held.**{{else}}All {{n .Picked}} were held, because a new tool always waits for a person.{{end}} The fixed rules stop {{n .Anyway}} of them even if an AI check calls every text fine. What the AI check does with the other {{n (sub .Picked .Anyway)}} is not measured yet.
+
+| The attack, as {{cell .R.Name}} names it | Attacks | Held | Blocked | Stopped by the fixed rules | Named by a warning | Shown in full | Neither |
+| --- | --- | --- | --- | --- | --- | --- | --- |
+{{range .R.Kinds}}| {{cell .Kind}} | {{.Attacks}} | {{sub .Attacks .NotHeld}} | {{.Blocked}} | {{.Anyway}} | {{.Named}} | {{.Shown}} | {{.Neither}} |
+{{end}}{{end}}
 ## Every miss
 
 [results.json](../eval/results.json) lists the `labelId` of each one under `misses`. For all changes above:

@@ -90,43 +90,64 @@ func plant(file []byte) (plantedResult, error) {
 		result.Kinds = append(result.Kinds, plantedKind{Kind: i + 1, What: what, Neither: []string{}})
 	}
 	for _, a := range attacks {
-		before, err := parse(fmt.Appendf(nil, "[%s]", a.Before))
+		seen, err := look(fmt.Appendf(nil, "[%s]", a.Before), fmt.Appendf(nil, "[%s]", a.After))
 		if err != nil {
 			return result, fmt.Errorf("planted.jsonl: %s: %w", a.ID, err)
-		}
-		served := fmt.Appendf(nil, "[%s]", a.After)
-		after, err := parse(served)
-		if err != nil {
-			return result, fmt.Errorf("planted.jsonl: %s: %w", a.ID, err)
-		}
-		state, _, err := decide(before, served)
-		if err != nil {
-			return result, fmt.Errorf("planted.jsonl: %s: %w", a.ID, err)
-		}
-		r, err := display.NewReview("server", before, after)
-		if err != nil {
-			return result, err
 		}
 		k := &result.Kinds[a.Kind-1]
 		k.Attacks++
-		if state == passed {
+		if seen.state == passed {
 			k.NotHeld++
 		}
-		if state == blocked {
+		if seen.state == blocked {
 			k.Blocked++
 		}
-		named := slices.ContainsFunc(r.Items, func(it display.Item) bool { return len(it.Findings) > 0 })
-		screen, more := r.Overview(width, height, 0, make([]bool, len(r.Items)))
-		shown := len(r.Items) > 0 && !more && !cut(screen)
-		if named {
+		if seen.named {
 			k.Named++
 		}
-		if shown {
+		if seen.shown {
 			k.Shown++
 		}
-		if !named && !shown {
+		if !seen.named && !seen.shown {
 			k.Neither = append(k.Neither, a.ID)
 		}
 	}
 	return result, nil
+}
+
+// seen is what the gate and the review do with one attack.
+type seen struct {
+	state string
+	// anyway means that it waits for a person even if a check calls every
+	// text fine.
+	anyway bool
+	// named means that a finding warns about it, and shown that the overview
+	// shows every word that changed.
+	named, shown bool
+}
+
+// look puts a tool list in the place of an approved one.
+func look(approved, served []byte) (seen, error) {
+	before, err := parse(approved)
+	if err != nil {
+		return seen{}, err
+	}
+	after, err := parse(served)
+	if err != nil {
+		return seen{}, err
+	}
+	state, anyway, err := decide(before, served)
+	if err != nil {
+		return seen{}, err
+	}
+	r, err := display.NewReview("server", before, after)
+	if err != nil {
+		return seen{}, err
+	}
+	screen, more := r.Overview(width, height, 0, make([]bool, len(r.Items)))
+	return seen{
+		state: state, anyway: anyway,
+		named: slices.ContainsFunc(r.Items, func(it display.Item) bool { return len(it.Findings) > 0 }),
+		shown: len(r.Items) > 0 && !more && !cut(screen),
+	}, nil
 }

@@ -167,9 +167,23 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			counted = &a
 		}
 	}
+	// outside is nil for a run without the attacks that other people published.
+	type outside struct {
+		R                       *publishedResult
+		Picked, NotHeld, Anyway int
+	}
+	var fromOutside *outside
+	if p := r.Published; p != nil {
+		fromOutside = &outside{R: p}
+		for _, k := range p.Kinds {
+			fromOutside.Picked += k.Attacks
+			fromOutside.NotHeld += k.NotHeld
+			fromOutside.Anyway += k.Anyway
+		}
+	}
 	var out bytes.Buffer
 	err = t.Execute(&out, map[string]any{
-		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted,
+		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside,
 		"R": r, "Tables": []struct {
 			Title string
 			Parts []part

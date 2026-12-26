@@ -52,6 +52,10 @@ type results struct {
 	Days  int     `json:"days,omitempty"`
 	Asked []asked `json:"asked,omitempty"`
 
+	// Published is there if the run had the attacks that other people
+	// published.
+	Published *publishedResult `json:"published,omitempty"`
+
 	// ToRead and ToJudge are the changes that a person reads.
 	ToRead  []string `json:"toRead"`
 	ToJudge []string `json:"toJudge"`

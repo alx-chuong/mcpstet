@@ -45,6 +45,7 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	only := flags.String("only", "", "write the changes with these labels, separated by commas, instead")
 	half := flags.String("half", "", "measure only this half, "+tuning+" or "+heldOut)
 	answer := flags.String("read", "", "open a page to answer the questions about this sample instead")
+	attacks := flags.String("published", "", "file with the published attacks, to measure them too")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -154,6 +155,11 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	r.Days, r.Asked = days(d.changes), sumAsked(all, d.servers)
 	if r.Planted, err = plant(plantedFile); err != nil {
 		return fail(err)
+	}
+	if *attacks != "" {
+		if r.Published, err = publish(*attacks, from.Published); err != nil {
+			return fail(err)
+		}
 	}
 	reading, verdicts := choose(all, sampleSize, sampleSeed)
 	r.ToRead, r.ToJudge = ids(reading), ids(verdicts)
