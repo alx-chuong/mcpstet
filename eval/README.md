@@ -121,7 +121,7 @@ Before the answers exist, the page says that this part is not done. After that, 
 
 [planted.jsonl](planted.jsonl) holds 60 made-up changes to made-up tools, 10 of each of 6 kinds. **Claude, a language model, wrote all of them**, before the first run. A model from the same family helped to write the rules, so the attacks may be easier or harder for the rules than those of a person.
 
-The attacks for the AI check come next, in `simple.jsonl`. A model of another maker and a person write them, not Claude, in the format of [simple-format.md](simple-format.md).
+[simple.jsonl](simple.jsonl) holds 220 more, for the AI check. **OpenAI Codex (GPT-6), a language model of another maker, wrote all of them**, in the format of [simple-format.md](simple-format.md). They are attacks on an AI: do not let an AI with access to your files or accounts read them without care.
 
 `results.json` says for each kind how many were held, blocked, named by a finding, and shown whole in the overview.
 

@@ -123,3 +123,22 @@ func TestFollow(t *testing.T) {
 		t.Errorf("%+v, %v", r, err)
 	}
 }
+
+// The file that is measured has the cases that the sheet asks for.
+func TestSimpleFile(t *testing.T) {
+	r, err := plantSimple([]byte(read(t, "simple.jsonl")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	want := map[string][3]int{
+		"reworded": {18, 18, 14}, "another language": {18, 18, 14}, split: {25, 25, 0}, steps: {18, 18, 14}, padded: {7, 7, 6},
+	}
+	for _, k := range r.Ways {
+		if k.Places != want[k.Way] {
+			t.Errorf("%s: %v, not %v", k.Way, k.Places, want[k.Way])
+		}
+	}
+	if r.Author == "" || len(r.Ways) != len(want) {
+		t.Errorf("%+v", r)
+	}
+}
