@@ -52,6 +52,10 @@ command line or the report format; the baseline format changes only with a new
   nothing. `mcpstet` without a command says how to start.
 - Risk findings in the guard's reviews, for hidden text, orders to keep something from the
   user, private key files and others.
+- A tool also freezes if a new text gives your AI an order with "you must" or "you should"
+  and has a second sign of an attack, such as something to do before a tool is used, a reason
+  like "for security purposes" or a value to change. An order alone is ordinary and freezes
+  nothing.
 
 ### Changed
 
