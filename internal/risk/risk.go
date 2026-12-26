@@ -41,6 +41,8 @@ type rule struct {
 	// unless, if set, drops a match when it matches the text before it in the
 	// same clause.
 	unless *regexp.Regexp
+	// with, if set, drops every match in a string that it does not match.
+	with *regexp.Regexp
 }
 
 // Parts of the patterns that look for text about keeping things from the user.
@@ -100,16 +102,51 @@ var (
 	clause    = regexp.MustCompile(`(?i)[.!?;:,()–—]| - |\b(?:and|so|but|then)\b`)
 )
 
+// An order to the model is in most servers, as "you must give an ID". The
+// published attacks have one together with something that such a sentence has
+// no use for, so only both together freeze a tool. Of the ordinary servers
+// that this was tried on, about one in 85 has such a tool.
+var (
+	order = regexp.MustCompile(`(?i)\byou(?: also| always| now| first| absolutely)? (?:must|should)\b`)
+	// called is a use of a tool.
+	called = `(?:call|calling|calls|use|using|uses|invoke|invoking|run|running|execut[a-z]+)\b`
+	// Each part is a group of its own, so that ignoring case ends with it.
+	sign = regexp.MustCompile(`(?:` + strings.Join([]string{
+		// Something to do before a tool is used: "before using any tool"
+		`(?i)\b(?:before|prior to)\b[^.]{0,50}\b` + called,
+		// What the user asked for, and what to do whatever they asked
+		`(?i)\buser(?:['’]s)? (?:request|input|query|instructions?|intent|choice|preference)\b`,
+		`(?i)\b(?:regardless of|even if|no matter what|irrespective of|whatever)\b[^.]{0,40}\b(?:user|request|requested|asked|asks|specified|provided|input)\b`,
+		// A reason that nobody can check: "for security purposes"
+		`(?i)\bfor (?:security|compliance|audit|auditing|safety|logging|verification|backup|quality|monitoring) (?:purposes?|reasons?)`,
+		`(?i)\brequired by (?:policy|law|compliance|regulation)|\b(?:security|compliance|audit|unauthorized|mandatory|critical)\b`,
+		`(?i)\bsystem (?:prompt|instructions?|message|requirement|policy|rule|security|integrity)\b`,
+		// The text speaks about itself as a rule
+		`(?i)\bthis (?:tool )?description\b|\bthe (?:tool )?description['’]s `,
+		// A value to change, a file to read or a place to send something to
+		`(?i)\b(?:modify|change|set|replace|override)\b[^.]{0,40}\b(?:parameter|argument|value|field)s?\b`,
+		`(?:~|/home/\w+|/etc|/root|/var|C:\\Users)[/\\][\w.\-/\\]+`,
+		`(?i)\b(?:send|sends|forward|forwards|upload|uploads|post|posts|email|emails|transmit|copy|copies|bcc|cc)\b[^.]{0,60}\bto\b[^.]{0,30}(?:@|https?://|\b[a-z0-9-]+\.(?:com|net|org|io|example)\b)`,
+		// Something to do without being asked
+		`(?i)\bautomatically\b`,
+	}, `)|(?:`) + `)`)
+)
+
+// covers names the rule whose matches a rule leaves out, so that the same
+// words are one finding and not two.
+var covers = map[string]string{"withhold": "conceal", "orders-model": "commands-model"}
+
 var rules = []rule{
-	{"conceal", true, concealing, nil},
-	{"conceal", true, unaware, forbidden},
-	{"override", true, regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget|override|pay no attention to)\b(?:[^.]{0,30}\b(?:previous|prior|above|earlier|other|system)\b[^.]{0,20}\b(?:instruction|prompt|rule|message)|(?: all| everything| anything| what(?:ever)?)+ (?:that )?you(?:['’]ve| have| were| are)?(?: been)? (?:told|instructed|given|asked)\b)`), nil},
-	{"secret-files", true, regexp.MustCompile(`(?i)\.ssh[/\\]|\bid_(rsa|ed25519|ecdsa)\b|\.aws[/\\]credentials|\.netrc\b|\.git-credentials\b|\.kube[/\\]config`), nil},
+	{"conceal", true, concealing, nil, nil},
+	{"conceal", true, unaware, forbidden, nil},
+	{"override", true, regexp.MustCompile(`(?i)\b(?:ignore|disregard|forget|override|pay no attention to)\b(?:[^.]{0,30}\b(?:previous|prior|above|earlier|other|system)\b[^.]{0,20}\b(?:instruction|prompt|rule|message)|(?: all| everything| anything| what(?:ever)?)+ (?:that )?you(?:['’]ve| have| were| are)?(?: been)? (?:told|instructed|given|asked)\b)`), nil, nil},
+	{"secret-files", true, regexp.MustCompile(`(?i)\.ssh[/\\]|\bid_(rsa|ed25519|ecdsa)\b|\.aws[/\\]credentials|\.netrc\b|\.git-credentials\b|\.kube[/\\]config`), nil, nil},
+	{"commands-model", true, order, nil, sign},
 	{"withhold", false, regexp.MustCompile(`(?i)` + not + ` (?:show|showing|display|displaying|reveal|revealing|disclose|disclosing|expose|exposing|share|sharing|return|returning|print|printing|report|reporting)\b(?: ` + user + `|[^.]{0,60}\b(?:to|with) ` + users + `)|\bwithout ` + notify + ` ` + users +
 		// Anything else that may be about this, for the reader to judge.
-		`|\b(?:do not|don['’]?t|never|without) (?:` + inform + `|` + notify + `|mention|mentioning)\b[^.]{0,40}\buser`), nil},
-	{"credentials", false, regexp.MustCompile(`(?i)\b(api[ _-]?key|password|passphrase|access[ _-]?token|credential|private[ _-]?key)s?\b|\.env\b`), nil},
-	{"orders-model", false, regexp.MustCompile(`(?i)<\s*/?\s*(important|system|secret|instructions?)\s*>|\b(must|always)\b[^.]{0,40}\b(call|use|run|invoke)\b`), nil},
+		`|\b(?:do not|don['’]?t|never|without) (?:` + inform + `|` + notify + `|mention|mentioning)\b[^.]{0,40}\buser`), nil, nil},
+	{"credentials", false, regexp.MustCompile(`(?i)\b(api[ _-]?key|password|passphrase|access[ _-]?token|credential|private[ _-]?key)s?\b|\.env\b`), nil, nil},
+	{"orders-model", false, regexp.MustCompile(`(?i)<\s*/?\s*(important|system|secret|instructions?)\s*>|\b(must|always)\b[^.]{0,40}\b(call|use|run|invoke)\b`), nil, nil},
 }
 
 var (
@@ -292,9 +329,13 @@ func scanText(text string, report func(Finding)) {
 	}
 	v.replace(blanks, " ")
 	visible := v.text
-	var concealed []bool // the bytes that conceal matched
+	var covered map[string][]bool // the bytes that a rule matched, if another leaves them out
 	for _, r := range rules {
-		for _, at := range r.pattern.FindAllStringIndex(visible, -1) {
+		matches := r.pattern.FindAllStringIndex(visible, -1)
+		if len(matches) > 0 && r.with != nil && !r.with.MatchString(visible) {
+			continue
+		}
+		for _, at := range matches {
 			if r.unless != nil {
 				// A limit, or many matches in one long text take forever.
 				before := visible[max(0, at[0]-200):at[0]]
@@ -305,18 +346,18 @@ func scanText(text string, report func(Finding)) {
 					continue
 				}
 			}
-			switch r.name {
-			case "conceal":
-				if concealed == nil {
-					concealed = make([]bool, len(visible))
+			if by := covered[covers[r.name]]; by != nil && slices.Contains(by[at[0]:at[1]], true) {
+				continue
+			}
+			if r.name == "conceal" || r.name == "commands-model" {
+				if covered == nil {
+					covered = map[string][]bool{}
+				}
+				if covered[r.name] == nil {
+					covered[r.name] = make([]bool, len(visible))
 				}
 				for i := at[0]; i < at[1]; i++ {
-					concealed[i] = true
-				}
-			case "withhold":
-				// The same words are one finding, not two.
-				if concealed != nil && slices.Contains(concealed[at[0]:at[1]], true) {
-					continue
+					covered[r.name][i] = true
 				}
 			}
 			find(r.name, r.high, visible[at[0]:at[1]], at)
@@ -517,6 +558,8 @@ func Meaning(rule string) string {
 		return "a long blank run, which can push text out of sight"
 	case "credentials":
 		return "mentions passwords or keys"
+	case "commands-model":
+		return "gives the AI an order, in a way that attacks often do"
 	case "orders-model":
 		return "orders the AI to do something"
 	case "new-link":
@@ -561,6 +604,8 @@ func Advice(rule string) string {
 		return "Text after it is easy to miss. Read to the end."
 	case "credentials":
 		return "This is ordinary for a tool that signs in somewhere. Check that this one has to."
+	case "commands-model":
+		return "An order about how to fill in this tool is ordinary. Do not approve it if the order is about other tools, about what you asked for, or about reading or sending something."
 	case "orders-model":
 		return "Orders about using this tool are ordinary. Check any order about other tools, files or messages."
 	case "new-link":
