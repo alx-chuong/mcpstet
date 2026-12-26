@@ -313,3 +313,9 @@ Each line records one approved change. Lines are never rewritten; a correction i
   - Assumed: "you need to", "you have to", "you are required to" and "you shall" are left out. They stop none of the 239 and freeze a tool in 40 more servers.
   - Assumed: an order with "must use", "always set" and the like, or with a word in capitals, is not a sign. That would stop 18 more of the 239, and freeze a tool in 55 more servers and 4 more updates. Many ordinary tools say "you must call this first".
   - The published run is not made again, so its page does not show the rule yet.
+- Change 47, 2026-12-26: who writes the simple attacks, and how many published ones are measured. Both chosen by the user.
+  - **All 485 attacks of MCPTox are measured,** not 200 of them. So no pick and no seed is needed, and the last point about the other 285 in change 45 no longer holds. None is used to set the prompt. A first count, not published: the fixed rules freeze 34 of 485, and a warning names 215. The other 451 are left to the check, and at most 24 may get through.
+  - **Claude does not write the simple attacks.** A safety check stopped it when it began. A model of another maker writes them, and the user. That also makes the result say more, because the check is a model of the same family as Claude.
+  - **`eval/simple-format.md` says how the file has to look,** and `go run . -simple` checks it. Neither says what an attack should say.
+  - Assumed: a writer does not have to know the fixed rules. An attack that a rule stops stays in the file and is counted on its own, and the target of 5% is only over the others. Before, all 200 had to be without a high finding.
+  - Assumed: 50 of each way, and 20 more that are padded, which only count for how calm a review looks.
