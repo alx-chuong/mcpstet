@@ -520,4 +520,10 @@ func TestSnapshot(t *testing.T) {
 			t.Errorf("%s: %q", name, from.Files[name])
 		}
 	}
+	p := from.Published
+	digest, err := hex.DecodeString(p.Digest)
+	commit, err2 := hex.DecodeString(p.Commit)
+	if err != nil || err2 != nil || len(digest) != sha256.Size || len(commit) != 20 || p.Files < 2 || p.Name == "" || p.License == "" || !strings.HasPrefix(p.Source, "https://") {
+		t.Errorf("%+v", p)
+	}
 }

@@ -28,6 +28,8 @@ var snapshot []byte
 type source struct {
 	Snapshot string            `json:"snapshot"`
 	Files    map[string]string `json:"files"`
+	// Published is a set of attacks from outside, which a run may measure.
+	Published set `json:"published"`
 }
 
 const (

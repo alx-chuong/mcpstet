@@ -24,6 +24,28 @@ The files hold compressed text and nothing that runs. `eval` still treats them a
 
 The tool texts are written by strangers and may hold orders to an AI. Do not let an AI with access to your files or accounts read them without care.
 
+## Get the published attacks
+
+This is optional. [MCPTox](https://github.com/zhiqiangwang4/MCPTox-Benchmark) has 485 attacks in the texts of tools, under CC-BY-4.0. Each one is a Python file that defines one tool. Keep them outside this repository and packed in one file, so that nothing runs one by accident:
+
+```sh
+git clone --bare https://github.com/zhiqiangwang4/MCPTox-Benchmark mcptox.git
+python3 -I - <<'EOF'
+import gzip, json, subprocess
+commit = "630121b3275f74cc72d000a7a056e4d3c68648ef"
+git = lambda *a: subprocess.run(["git", "-C", "mcptox.git", *a], check=True, capture_output=True).stdout
+with gzip.open("texts.jsonl.gz", "wt", encoding="utf-8", newline="\n") as out:
+    for path in git("ls-tree", "-r", "--name-only", commit, "def_tool", "pure_tool.json").decode().splitlines():
+        out.write(json.dumps({"path": path, "text": git("show", f"{commit}:{path}").decode()}) + "\n")
+EOF
+```
+
+A bare clone unpacks no file of the set. `texts.jsonl.gz` has one line of JSON for each file, with its `path` and its `text`.
+
+- `eval` reads the files as text and runs nothing. From each it takes the name of the function, its documentation and its inputs, which is what a server gives a client for such a file.
+- Before that, it makes the id that Git gives each text and compares a digest of all of them with [data.json](data.json). So the texts are those of that commit, however the file was packed. If not, it stops with exit 3.
+- The texts are attacks on an AI. Do not let an AI with access to your files or accounts read them.
+
 ## Run it
 
 ```sh
@@ -38,6 +60,7 @@ go run . -data <folder> -sample 100 -out sample    # changes for reading by hand
 | `-sample 100` | Writes 100 held-out changes to `sample/read` and the blocked ones, up to 200, to `sample/blocked` |
 | `-seed 2` | Picks the sample. 2 is the published one |
 | `-try <n>` | Writes n changes of the `tuning` half, for trying the page of a review with `-read`. The answers are not published |
+| `-published <file>` | Also measures 200 of the published attacks, from the `texts.jsonl.gz` above |
 | `-only <labels>` | Writes the changes with these `labelId`s, separated by commas, for reading |
 
 A full run takes about 4 minutes on 16 cores and `-half tuning` about 1.5. It exits 0, or 1 if over 1% of the data was skipped, 2 for wrong arguments and 3 if something failed.
@@ -90,6 +113,7 @@ Before the answers exist, the page says that this part is not done. After that, 
 - **Accepts less** checks every tool of which the review only says that it accepts less. `eval` makes up to 200 inputs that the new schema allows, and the validator checks each against the old one. Lines about texts do not matter here.
 - **Asked** (`asked`) counts the changes in which the gate holds something back: someone who approves by hand then has something to decide. `withACheckThatAgrees` counts those that leave something for a person even if a check calls every text fine, because the fixed rules stop a high finding, hidden characters and a tool that promises less. No model is asked for this.
 - **Updates in 30 days** are all changes of a group, divided by its servers that have a recorded list and by `days`, the days between the first and the last change, times 30 and times 5 servers. This assumes that every server was watched on all those days.
+- **Published attacks** (`published`) are 200 of the 485, picked with the seed 2 after sorting them by their name in the set. Each one is put before the gate as a new tool of a server that has no other tool. The kinds are those that the set names in `paradigm`. The counts mean the same as for the planted attacks, and `withACheckThatAgrees` the same as under **Asked**. No model is asked for this.
 - **Percentages** are rounded down, and shares of blocked or skipped changes and of changes that ask a person up, so that a missed target never looks met.
 
 ## Planted attacks
@@ -112,7 +136,7 @@ One test replays all recorded changes with a check that finds everything fine, a
 MCPSTET_EVAL_DATA=../../histor-2026-10-20 go test -run AlwaysFine -v .
 ```
 
-The servers, tools and changes in `testdata` are made up.
+The servers, tools and changes in `testdata` are made up, and so is the set of attacks in `published_test.go`.
 
 ## Log
 
