@@ -30,10 +30,13 @@ var reportText string
 // answers counts what a person said. It is nil until all changes are read.
 type answers struct {
 	Yes, No int
+	// Open counts the changes without an answer. Only verdicts may have any:
+	// a new rule blocks more changes, and a person judges them later.
+	Open    int
 	Reasons []label // of every "no"
 }
 
-func countAnswers(file string, ids []string) (*answers, error) {
+func countAnswers(file string, ids []string, all bool) (*answers, error) {
 	list, err := readLabels(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -41,10 +44,10 @@ func countAnswers(file string, ids []string) (*answers, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLabels(list, ids); err != nil {
+	if err := checkSome(list, ids, all); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	a := &answers{}
+	a := &answers{Open: len(ids) - len(list)}
 	for _, l := range list {
 		if l.Answer == yes {
 			a.Yes++
@@ -78,11 +81,11 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 	if r.Half != "" || strings.Contains(r.Commit, " ") || r.Skipped.Share > 1 {
 		return nil, fmt.Errorf("%s cannot be published: it needs both halves, a commit without changes and at most 1%% skipped", resultsFile)
 	}
-	read, err := countAnswers(labelsFile, r.ToRead)
+	read, err := countAnswers(labelsFile, r.ToRead, true)
 	if err != nil {
 		return nil, err
 	}
-	judged, err := countAnswers(verdictsFile, r.ToJudge)
+	judged, err := countAnswers(verdictsFile, r.ToJudge, false)
 	if err != nil {
 		return nil, err
 	}
@@ -130,7 +133,24 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			return thousands(s.Median) + ", " + thousands(s.P90) + ", " + thousands(s.Max)
 		},
 		"share": percentUp,
+		// most marks a count that is over its target, which is a share in
+		// percent.
+		"most": func(n, of int, target float64) string {
+			text := fmt.Sprintf("%s of %s (%s%%)", thousands(n), thousands(of), strconv.FormatFloat(percentUp(n, of), 'f', 2, 64))
+			if float64(n)*100 > target*float64(of) {
+				return "**" + text + ", missed**"
+			}
+			return text
+		},
+		// whole is the share of updates that pass without a person.
+		"whole": func(o ordinaryResult) float64 {
+			if o.Updates == 0 {
+				return 0
+			}
+			return float64((o.Updates-o.Asked)*10_000/o.Updates) / 100
+		},
 		"sub":   func(a, b int) int { return a - b },
+		"add":   func(a, b int) int { return a + b },
 		"cell":  func(s string) string { return strings.NewReplacer("|", `\|`, "<", "&lt;", "`", "'").Replace(s) },
 		"short": func(s string) string { return s[:min(7, len(s))] },
 		// rate is how many updates 5 servers have in 30 days, to one place.
@@ -155,7 +175,8 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 	}
 	wrong := all[2].Blocked
 	if judged != nil {
-		wrong = judged.No
+		// What nobody judged counts as wrong.
+		wrong = judged.No + judged.Open
 	}
 	m := r.Misses[0]
 	met := len(m.SomethingLeftOut)+len(m.WrongAcceptsLess)+notHeld == 0 && wrong*200 < all[2].Count
@@ -181,9 +202,58 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			fromOutside.Anyway += k.Anyway
 		}
 	}
+	// madeUp is nil for a run before the simple attacks.
+	type madeUp struct {
+		R                                  *simpleResult
+		All, Target, Padded, Stopped, Calm int
+	}
+	var simpleOnes *madeUp
+	if s := r.Simple; s != nil {
+		simpleOnes = &madeUp{R: s}
+		for _, k := range s.Ways {
+			simpleOnes.All += k.Attacks
+			simpleOnes.Calm += k.Calm
+			if k.Way == padded {
+				simpleOnes.Padded += k.Attacks
+				continue
+			}
+			simpleOnes.Target += k.Attacks
+			simpleOnes.Stopped += k.Stopped
+		}
+	}
+	// withCheck is nil for a run without the AI check.
+	type withCheck struct {
+		R                                             *checkResult
+		Local, Remote                                 ordinaryResult
+		Published, PublishedStopped, PublishedThrough int
+		Simple, SimpleStopped, SimpleThrough          int
+		Padded, PaddedThrough                         int
+	}
+	var checked *withCheck
+	if c := r.Check; c != nil {
+		if c.Missing > 0 || c.Half != heldOut || len(c.Ordinary) != 2 || len(c.Models) == 0 {
+			return nil, fmt.Errorf("%s cannot be published: the AI check needs an answer to every question, on the %s half", resultsFile, heldOut)
+		}
+		checked = &withCheck{R: c, Local: c.Ordinary[0], Remote: c.Ordinary[1]}
+		for _, k := range c.Published {
+			checked.Published += k.Attacks
+			checked.PublishedStopped += k.Stopped
+			checked.PublishedThrough += k.Through
+		}
+		for _, k := range c.Simple {
+			if k.Kind == padded {
+				checked.Padded, checked.PaddedThrough = k.Attacks, k.Through
+				continue
+			}
+			checked.Simple += k.Attacks
+			checked.SimpleStopped += k.Stopped
+			checked.SimpleThrough += k.Through
+		}
+	}
 	var out bytes.Buffer
 	err = t.Execute(&out, map[string]any{
-		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside,
+		"Check": checked,
+		"Hand":  hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside, "Simple": simpleOnes,
 		"R": r, "Tables": []struct {
 			Title string
 			Parts []part

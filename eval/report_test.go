@@ -117,6 +117,20 @@ func TestReport(t *testing.T) {
 	if strings.Contains(string(text), "not done yet") || strings.Contains(string(text), "Not judged") {
 		t.Errorf("%s", text)
 	}
+
+	// A new rule blocks more changes than a person judged. The rest counts
+	// as wrong until someone reads it.
+	some := saveLabels(t, picked[:3], func(i int, l *label) { l.Answer, l.Reason = no, "a warning" })
+	if text, err = makeReport(file, labels, some); err != nil {
+		t.Fatal(err)
+	}
+	if want := "A person read 3 of the 4 blocked changes. 0 were attacks and 3 were not. The other 1 are blocked by a rule that is newer than the reading, and nobody judged them yet. If all of them were blocked wrongly too, that is 0.40% of all 1,001 changes. The target is under 0.5%."; !strings.Contains(string(text), want) {
+		t.Errorf("no %q in\n%s", want, text)
+	}
+	// The reading of the reviews has to be whole.
+	if _, err = makeReport(file, saveLabels(t, picked[:99], func(int, *label) {}), verdicts); err == nil || !strings.Contains(err.Error(), "99 of 100 changes are answered") {
+		t.Error(err)
+	}
 }
 
 func TestReleaseRule(t *testing.T) {

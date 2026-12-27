@@ -87,7 +87,11 @@ func (l label) faults() []string {
 }
 
 // checkLabels says what is wrong with the answers about the changes in ids.
-func checkLabels(list []label, ids []string) error {
+func checkLabels(list []label, ids []string) error { return checkSome(list, ids, true) }
+
+// checkSome is checkLabels, and without all it also takes answers to only
+// some of the changes.
+func checkSome(list []label, ids []string, all bool) error {
 	var errs []error
 	seen := map[string]bool{}
 	for i, l := range list {
@@ -103,7 +107,7 @@ func checkLabels(list []label, ids []string) error {
 			errs = append(errs, fmt.Errorf("line %d: %s", i+1, what))
 		}
 	}
-	if len(list) != len(ids) {
+	if all && len(list) != len(ids) {
 		errs = append(errs, fmt.Errorf("%d of %d changes are answered", len(list), len(ids)))
 	}
 	return errors.Join(errs...)

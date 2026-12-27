@@ -502,7 +502,7 @@ func (s *Store) runCheck(ctx context.Context, c Check, tried string) (string, pr
 	if err != nil || !mine {
 		return tried, ""
 	}
-	answers, failed := ask(ctx, c, q, data)
+	answers, _, failed := ask(ctx, c, q, data)
 	if ctx.Err() != nil {
 		// The session is over. The next one asks again.
 		return tried, ""
@@ -565,19 +565,67 @@ func (s *Store) runCheck(ctx context.Context, c Check, tried string) (string, pr
 	return tried, ""
 }
 
+// Run is what Claude Code says about one run of the check. Another program
+// says neither.
+type Run struct {
+	// Model is the name of the model that answered.
+	Model string
+	// Cost is in US dollars, as Claude Code counts it.
+	Cost float64
+}
+
+// AskOnce asks the check one question and keeps nothing of it. The measuring
+// of the check uses it: the guard itself asks for a server that it protects.
+// The problem is "", or the word for why there is no answer.
+func AskOnce(ctx context.Context, c Check, q reviewer.Question) ([]reviewer.Answer, Run, string) {
+	data, err := q.Encode()
+	if errors.Is(err, reviewer.ErrTooLarge) {
+		return nil, Run{}, string(problemLarge)
+	}
+	if err != nil {
+		return nil, Run{}, string(problemStart)
+	}
+	answers, run, failed := ask(ctx, c, q, data)
+	return answers, run, string(failed)
+}
+
+// runOf reads what a run says about itself. Lines that it cannot read say
+// nothing.
+func runOf(out []byte) Run {
+	var run Run
+	for line := range bytes.SplitSeq(out, []byte("\n")) {
+		var event struct {
+			Type    string  `json:"type"`
+			Subtype string  `json:"subtype"`
+			Model   string  `json:"model"`
+			Cost    float64 `json:"total_cost_usd"`
+		}
+		if jsonv2.Unmarshal(line, &event) != nil {
+			continue
+		}
+		switch {
+		case event.Type == "system" && event.Subtype == "init":
+			run.Model = event.Model
+		case event.Type == "result":
+			run.Cost = event.Cost
+		}
+	}
+	return run
+}
+
 // ask runs the program once, in a folder of its own, with only the variables
 // that say where things are.
-func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]reviewer.Answer, problem) {
+func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]reviewer.Answer, Run, problem) {
 	removeOld(checkPrefix, time.Now())
 	folder, err := os.MkdirTemp("", checkPrefix)
 	if err != nil {
-		return nil, problemStart
+		return nil, Run{}, problemStart
 	}
 	// Windows refuses it while a program that was just ended is still there.
 	defer files.Retry(func() error { return os.RemoveAll(folder) })
 	prompt := filepath.Join(folder, "prompt.txt")
 	if os.WriteFile(prompt, []byte(reviewer.Prompt), 0o600) != nil || os.WriteFile(filepath.Join(folder, "schema.json"), []byte(reviewer.Schema), 0o600) != nil {
-		return nil, problemStart
+		return nil, Run{}, problemStart
 	}
 	command := c.Command
 	if c.Claude != "" {
@@ -597,7 +645,7 @@ func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]revi
 	}
 	p, err := start(launch{command: command, env: env, dir: folder, stderr: io.Discard})
 	if err != nil {
-		return nil, problemStart
+		return nil, Run{}, problemStart
 	}
 	stop := context.AfterFunc(ctx, p.kill)
 	defer stop()
@@ -610,24 +658,26 @@ func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]revi
 		p.kill()
 	}
 	code := p.wait()
+	var run Run
 	switch {
 	case ctx.Err() != nil:
-		return nil, problemTimeout
+		return nil, run, problemTimeout
 	case len(out) > maxOutput:
-		return nil, problemAnswer
+		return nil, run, problemAnswer
 	case c.Claude != "":
+		run = runOf(out)
 		var failed problem
 		if out, failed = readRun(out, code); failed != "" {
-			return nil, failed
+			return nil, run, failed
 		}
 	case err != nil || code != 0:
-		return nil, problemFailed
+		return nil, run, problemFailed
 	}
 	answers, err := q.Check(out)
 	if err != nil {
-		return nil, problemAnswer
+		return nil, run, problemAnswer
 	}
-	return answers, ""
+	return answers, run, ""
 }
 
 // readRun takes the answer out of what Claude Code wrote, if the run had no

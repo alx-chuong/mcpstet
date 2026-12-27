@@ -107,6 +107,12 @@ func measure(c *change, l lists) measured {
 // reports whether something is left for a person after a check that calls
 // every text fine.
 func decide(approved *catalog.Catalog, served []byte) (result string, anyway bool, err error) {
+	return decideWith(approved, served, allFine)
+}
+
+// decideWith does the same with a check of its own. left reports whether
+// something is left for a person after it.
+func decideWith(approved *catalog.Catalog, served []byte, fine said) (result string, left bool, err error) {
 	state := gate.State{Approved: approved, Verdicts: gate.Verdicts{}}
 	out, err := state.List(fmt.Appendf(nil, `{"jsonrpc":"2.0","id":1,"result":{"tools":%s}}`, served))
 	if err != nil {
@@ -120,12 +126,9 @@ func decide(approved *catalog.Catalog, served []byte) (result string, anyway boo
 	case out.Held.Count() > 0:
 		result = held
 	}
-	texts := state.Unapproved()
-	fine := make([]gate.Verdict, len(texts))
-	for i := range fine {
-		fine[i].Fine = true
+	if texts := state.Unapproved(); len(texts) > 0 {
+		state.Let, state.LetInstructions, _ = state.Pass(texts, fine(state, texts))
 	}
-	state.Let, state.LetInstructions, _ = state.Pass(texts, fine)
 	return result, state.Left().Count() > 0, nil
 }
 
