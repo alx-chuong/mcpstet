@@ -743,9 +743,12 @@ func TestImportRules(t *testing.T) {
 			allowed := true
 			switch name {
 			case "net", "net/http":
-				allowed = rel == "internal/page/page.go"
+				allowed = rel == "internal/page/page.go" || rel == "internal/remote/remote.go"
 			case "os/exec":
 				allowed = strings.HasPrefix(rel, "internal/guard/") || rel == "internal/page/browser.go"
+			case module + "internal/remote":
+				// Only the audit contacts a server at a web address.
+				allowed = rel == "cmd/mcpstet/audit.go" || rel == "cmd/mcpstet/input.go"
 			case module + "internal/guard":
 				allowed = rel == "cmd/mcpstet/guard.go" || rel == "cmd/mcpstet/review.go" || rel == "cmd/mcpstet/check.go"
 			case "os":

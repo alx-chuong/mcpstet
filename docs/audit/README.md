@@ -93,7 +93,7 @@ What has to change for this, and why:
 mcpstet audit <export.json> [--name <server>] [--dir <project>] [--json] [--no-check]
 ```
 
-It never contacts a server. It exits 0 when the report was written, also with findings.
+It can also [read the list from a server itself](one-step.md). It exits 0 when the report was written, also with findings.
 
 | Part | Says | Needs the model |
 | --- | --- | --- |
@@ -120,7 +120,7 @@ To save an export, the server has to be started, which runs its code. For someon
 
 - **A remote server** runs nothing on your computer when it lists its tools.
 - **A local package** needs a place where it can do no harm. A later design can start it in a container without network, files or keys, record what it tries to do, and throw the container away. That would say "kept away from your files, accounts and network", not "harmless".
-- This is not in the first version. In the tries, local packages had the fewest findings, so it is not what to build first.
+- The maintainer turned the container down on 2026-12-27: [the audit starts the server directly](one-step.md) and says so. In the tries, local packages had the fewest findings, so it is not what to build first.
 
 ## What neither part says
 

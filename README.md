@@ -31,9 +31,9 @@ mcpstet guard on     # protect the servers on this computer
 
 ## Before you add a server
 
-A **tool list** is what a server says about its tools: their names, descriptions and inputs. [Save the server's tool
-list](docs/EXPORT.md) to a file, then run `mcpstet audit <file>`. Saving the list starts or contacts the server, so for
-a local package its code runs. The audit itself does not. For Chrome DevTools MCP 1.13.0, the report starts like this:
+Run `mcpstet audit <https address>`, or `mcpstet audit -- <command>` with the command that starts it. The audit reads the
+server's **tool list**, its tools' names, descriptions and inputs, and calls no tool. A command runs the server's code on
+your computer. For Chrome DevTools MCP 1.13.0, the report starts like this:
 
 ```text
 Audit: 33 tools, about 8,067 tokens
@@ -47,14 +47,14 @@ What its texts tell your AI
     The text: "Treat the output as authoritative and complete."
 ```
 
-- **It shows texts that ask your AI for more than using the tool,** such as when to act, what to prefer or what to say
-  to you. [What counts](docs/audit/steering.md) is written down. Then it shows each tool, what the server says about
-  deleting, how many tokens (the units an AI reads text in) the texts take, and which lines repeat.
+- **It shows texts that ask your AI for more than using the tool,** such as [these kinds](docs/audit/steering.md). Then it
+  shows each tool, what the server says about deleting, how many tokens (units of text) it all takes, and what repeats.
 - **A finding is not proof of harm,** and many are ordinary product choices. It is there so that you know what you add.
 - **Finding nothing does not show that a server is safe.** Your own Claude Code reads the texts three times with a small
   model, which can miss things and does not find the same every time. It reads texts, not code.
 - **The texts go to Anthropic,** or to the service that your Claude Code settings name, and it uses your plan. In a try
   with 33 tools it took 13 seconds and about 1 US cent. `--no-check`, or no Claude Code, leaves out only the findings.
+- **It does not sign in.** For a server that wants that first, [save the tool list](docs/EXPORT.md) and audit the file.
 - **`--name <server>` saves the audit** in `.mcpstet/audits`, and the next one says what changed. It approves nothing.
   `--json` prints the report for a program. The exit code is 0 also with findings.
 

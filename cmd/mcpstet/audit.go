@@ -21,8 +21,10 @@ import (
 	"github.com/alx-chuong/mcpstet/internal/ability"
 	"github.com/alx-chuong/mcpstet/internal/audit"
 	"github.com/alx-chuong/mcpstet/internal/baseline"
+	"github.com/alx-chuong/mcpstet/internal/catalog"
 	"github.com/alx-chuong/mcpstet/internal/diff"
 	"github.com/alx-chuong/mcpstet/internal/display"
+	"github.com/alx-chuong/mcpstet/internal/remote"
 )
 
 // The reader that was measured: see "The reader" in docs/audit/README.md.
@@ -38,6 +40,8 @@ const (
 // audited is everything that a report says.
 type audited struct {
 	server string
+	// from is the server that was read, or empty for a file.
+	from   string
 	record audit.Record
 	size   audit.Size
 	// asked is false if no model was asked, and why says in words what kept
@@ -66,14 +70,8 @@ func (a app) audit(args []string) (int, error) {
 	if err != nil {
 		return 0, invalid(err)
 	}
-	list, err := a.readExport(in.file)
-	if err != nil {
-		return 0, err
-	}
-	r := audited{server: in.server, size: audit.Measure(list), record: audit.Record{Date: time.Now().Format(time.DateOnly), List: list}}
-
-	// The earlier audit first: a file that cannot be read ends this before the
-	// model costs anything.
+	// The earlier audit first: a file that cannot be read ends this before a
+	// server is started or the model costs anything.
 	var store *baseline.Store
 	var raw []byte
 	var earlier audit.Record
@@ -94,6 +92,11 @@ func (a app) audit(args []string) (int, error) {
 		}
 	}
 
+	list, from, err := a.readServer(in)
+	if err != nil {
+		return 0, err
+	}
+	r := audited{server: in.server, from: from, size: audit.Measure(list), record: audit.Record{Date: time.Now().Format(time.DateOnly), List: list}}
 	if err := a.readTexts(&r, in.noCheck); err != nil {
 		return 0, err
 	}
@@ -136,6 +139,53 @@ func (a app) audit(args []string) (int, error) {
 	return exitOK, nil
 }
 
+var errAuditStopped = errors.New("the audit was stopped; nothing was written")
+
+// readServer returns the tool list, and where it came from if that is not a
+// file.
+func (a app) readServer(in input) (*catalog.Catalog, string, error) {
+	timeout := time.Duration(in.timeout) * time.Second
+	switch {
+	case in.command != nil:
+		// The arguments can hold a key, so only the program is named.
+		from := "the program " + filepath.Base(in.command[0])
+		fmt.Fprintf(a.stderr, "Starting %s to read its tools. This runs its code on this computer, as adding the\nserver to your AI would.\n", display.Line(from))
+		list, err := a.readCommand(in.command, timeout)
+		if err != nil && err != errAuditStopped {
+			err = fmt.Errorf("cannot read the server: %w", err)
+		}
+		if err != nil {
+			return nil, "", failed(err)
+		}
+		return list, from, nil
+	case in.address != "":
+		address, from, err := remote.Check(in.address)
+		if err != nil {
+			return nil, "", invalid(err)
+		}
+		fmt.Fprintf(a.stderr, "Asking %s for its tools.\n", display.Line(from))
+		ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
+		defer stop()
+		ctx, cancel := context.WithTimeout(ctx, timeout)
+		defer cancel()
+		list, err := remote.Read(ctx, address, version())
+		switch {
+		case errors.Is(err, context.DeadlineExceeded):
+			err = errors.New("the server did not answer in time; a longer --timeout may help")
+		case errors.Is(err, context.Canceled):
+			err = errAuditStopped
+		case errors.Is(err, remote.ErrSignIn):
+			err = fmt.Errorf("%w; save the list yourself and audit the file, see docs/EXPORT.md", err)
+		}
+		if err != nil {
+			return nil, "", failed(err)
+		}
+		return list, from, nil
+	}
+	list, err := a.readExport(in.file)
+	return list, "", err
+}
+
 // readTexts asks the model. Without an answer the rest of the report is still
 // there, so only a stop by the user is an error.
 func (a app) readTexts(r *audited, noCheck bool) error {
@@ -169,7 +219,7 @@ func (a app) readTexts(r *audited, noCheck bool) error {
 	defer stop()
 	result := audit.ReadTimes(ctx, ask, list, auditTimes)
 	if ctx.Err() != nil {
-		return failed(errors.New("the audit was stopped; nothing was written"))
+		return failed(errAuditStopped)
 	}
 	r.asked, r.split = true, result.Questions > 1
 	r.record.Findings, r.record.Unread = result.Findings, result.Unread
@@ -270,6 +320,9 @@ func (r audited) text() []byte {
 	line("")
 	line("The list")
 	line("  %s", list.Digest())
+	if r.from != "" {
+		line("  Read from %s. It can list other tools for another app.", r.from)
+	}
 	switch {
 	case r.since != nil:
 		r.changes(line)
@@ -316,7 +369,11 @@ func (r audited) findings(line func(string, ...any)) {
 		line("  The list was read in parts. A request that is split over two can be missed.")
 	}
 	if r.asked && r.model != "" {
-		line("  Read %d times by %s, for %.2f US dollars as Claude Code counts it.", auditTimes, r.model, r.cost)
+		cost := fmt.Sprintf("%.2f US dollars", r.cost)
+		if r.cost > 0 && r.cost < 0.01 {
+			cost = "less than 0.01 US dollars"
+		}
+		line("  Read %d times by %s, for %s as Claude Code counts it.", auditTimes, r.model, cost)
 	}
 }
 
@@ -389,6 +446,7 @@ func (r audited) changed() changedTools {
 type auditReport struct {
 	FormatVersion int            `json:"formatVersion"`
 	Server        string         `json:"server,omitzero"`
+	From          string         `json:"from,omitzero"`
 	Date          string         `json:"date"`
 	Digest        string         `json:"digest"`
 	Check         auditCheck     `json:"check"`
@@ -453,7 +511,7 @@ type auditSince struct {
 func (r audited) json() ([]byte, error) {
 	list := r.record.List
 	out := auditReport{
-		FormatVersion: auditJSON, Server: r.server, Date: r.record.Date, Digest: list.Digest(),
+		FormatVersion: auditJSON, Server: r.server, From: r.from, Date: r.record.Date, Digest: list.Digest(),
 		Check:    auditCheck{Asked: r.asked, Model: r.model, Cost: r.cost, Problems: append([]string{}, r.why...), Unread: append([]audit.Text{}, r.record.Unread...)},
 		Findings: []auditFinding{}, Tools: []auditTool{},
 		Size: auditSize{r.size.Bytes, audit.Tokens(r.size.Bytes), r.size.Instructions, []auditRepeat{}},

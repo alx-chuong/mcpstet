@@ -5,9 +5,11 @@ import (
 	"flag"
 	"fmt"
 	"io"
+	"slices"
 	"strings"
 
 	"github.com/alx-chuong/mcpstet/internal/baseline"
+	"github.com/alx-chuong/mcpstet/internal/remote"
 )
 
 // input is the parsed command line of one command.
@@ -20,6 +22,12 @@ type input struct {
 	terminal bool
 	// noCheck leaves the model out of an audit.
 	noCheck bool
+	// command starts the server to audit, and address is where it is. Both are
+	// empty for a file.
+	command []string
+	address string
+	// timeout is how many seconds a server may take.
+	timeout int
 }
 
 // reads reports whether a command only reads, so it can take --json and
@@ -50,7 +58,13 @@ func parse(command string, args []string) (input, error) {
 	}
 	if command == "audit" {
 		flags.BoolVar(&in.noCheck, "no-check", false, "")
-		known = append(known, "no-check")
+		flags.IntVar(&in.timeout, "timeout", defaultTimeout, "")
+		known = append(known, "no-check", "timeout")
+		if i := slices.Index(args, "--"); i >= 0 {
+			if args, in.command = args[:i], args[i+1:]; len(in.command) == 0 {
+				return in, errors.New("a command must follow --: mcpstet audit -- <command>")
+			}
+		}
 	}
 	var files []string
 	for {
@@ -63,19 +77,14 @@ func parse(command string, args []string) (input, error) {
 		files = append(files, flags.Arg(0))
 		args = flags.Args()[1:]
 	}
+	if command == "audit" {
+		return in, in.audit(files)
+	}
 	switch {
-	case len(files) == 0 && command == "audit":
-		return in, errors.New("audit needs an export file: mcpstet audit <export.json>")
 	case len(files) == 0:
 		return in, fmt.Errorf("%s needs an export file: mcpstet %s <export.json> --name <server>", command, command)
 	case len(files) > 1:
 		return in, fmt.Errorf("%s takes one export file, got %d", command, len(files))
-	case in.server == "" && command == "audit":
-		if in.dir != "." {
-			return in, errors.New("--dir needs --name with audit: they say where the audit is saved")
-		}
-		in.file = files[0]
-		return in, nil
 	case in.server == "":
 		return in, fmt.Errorf("--name is required: it names the server and selects .mcpstet/<name>.json")
 	case files[0] == "-" && !reads(command):
@@ -83,6 +92,37 @@ func parse(command string, args []string) (input, error) {
 	}
 	in.file = files[0]
 	return in, baseline.CheckName(in.server)
+}
+
+// audit takes what to audit: a file, a web address or a command.
+func (in *input) audit(files []string) error {
+	what := len(files)
+	if in.command != nil {
+		what++
+	}
+	switch {
+	case what == 0:
+		return errors.New("audit needs a server: mcpstet audit <https address>, mcpstet audit -- <command>, or mcpstet audit <export.json>")
+	case what > 1 && in.command != nil:
+		return errors.New("audit takes one server; put its whole command after --")
+	case what > 1:
+		return fmt.Errorf("audit takes one server, got %d; put -- before a command", what)
+	case in.timeout < 1 || in.timeout > 3600:
+		return errors.New("--timeout must be between 1 and 3600 seconds")
+	case in.server == "" && in.dir != ".":
+		return errors.New("--dir needs --name with audit: they say where the audit is saved")
+	}
+	if len(files) == 1 {
+		if remote.Is(files[0]) {
+			in.address = files[0]
+		} else {
+			in.file = files[0]
+		}
+	}
+	if in.server == "" {
+		return nil
+	}
+	return baseline.CheckName(in.server)
 }
 
 // flagError rewrites an error of the flag package in this tool's terms, and

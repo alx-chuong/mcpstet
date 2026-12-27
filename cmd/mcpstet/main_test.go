@@ -6,6 +6,7 @@ import (
 	"io"
 	"os"
 	"path/filepath"
+	"reflect"
 	"strings"
 	"testing"
 	"time"
@@ -302,7 +303,7 @@ func TestArguments(t *testing.T) {
 		"--json --name a --dir d -- x.json",
 	} {
 		in, err := parse("verify", strings.Fields(args))
-		if want := (input{file: "x.json", server: "a", dir: "d", json: true}); err != nil || in != want {
+		if want := (input{file: "x.json", server: "a", dir: "d", json: true}); err != nil || !reflect.DeepEqual(in, want) {
 			t.Errorf("%q: got %+v, %v", args, in, err)
 		}
 	}
@@ -465,7 +466,7 @@ func TestErrorMessages(t *testing.T) {
 	}{
 		{[]string{"verify", "x.json", "--name", "a", "--josn"}, "unknown option --josn; did you mean --json?"},
 		{[]string{"snapshot", "x.json", "--name", "a", "--json"}, "--json works only with verify, diff, audit and guard status"},
-		{[]string{"audit"}, "audit needs an export file: mcpstet audit <export.json>"},
+		{[]string{"audit"}, "audit needs a server: mcpstet audit <https address>, mcpstet audit -- <command>, or mcpstet audit <export.json>"},
 		{[]string{"audit", "x.json", "--dir", "y"}, "--dir needs --name with audit: they say where the audit is saved"},
 		{[]string{"audit", "x.json", "--no-chekc"}, "unknown option --no-chekc; did you mean --no-check?"},
 		{[]string{"audit", "x.json", "--name", "Tickets"}, "try --name tickets"},
