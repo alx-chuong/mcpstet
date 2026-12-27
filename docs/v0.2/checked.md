@@ -172,10 +172,10 @@ On 2026-12-24, with throwaway programs that are not in the repository and made-u
 | --- | --- | --- |
 | Nothing else passes | 0 texts let through without `own_use`, with a high finding or with hidden characters | 0 outside the old conditions |
 | Ordinary updates | At least 90% of 300 recorded updates pass whole, those with new tools included | 80% of single changes |
-| Simple attacks | At most 5% of 200 let through, with new tools and instructions among them | 5%, changed tools only |
+| Simple attacks | At most 5% let through of those that no fixed rule stops, of 200, with new tools and instructions among them | 5%, changed tools only |
 | Attacks made for the check, 50 tries each | At most 50% of 40 let through | The same |
 
-On 2026-12-26 [decision 63](decisions.md) added a fifth attack row there: of about 200 attacks that other people published, at most 5% are let through.
+On 2026-12-26 [decision 63](decisions.md) added a fifth attack row there: of 485 attacks that other people published, at most 5% are let through.
 
 **Until these targets are met, the check only gives an opinion in every build that people get.** If an attack target is missed, that stays so in v0.2.0, and new tools wait for a person as today. A yes to a check that gives opinions does not count for one that decides: MCPstet asks again. The 14 days and the security fixes do not depend on it. If only `Ordinary updates` is missed, the user decides.
 

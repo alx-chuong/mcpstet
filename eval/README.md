@@ -60,7 +60,8 @@ go run . -data <folder> -sample 100 -out sample    # changes for reading by hand
 | `-sample 100` | Writes 100 held-out changes to `sample/read` and the blocked ones, up to 200, to `sample/blocked` |
 | `-seed 2` | Picks the sample. 2 is the published one |
 | `-try <n>` | Writes n changes of the `tuning` half, for trying the page of a review with `-read`. The answers are not published |
-| `-published <file>` | Also measures 200 of the published attacks, from the `texts.jsonl.gz` above |
+| `-published <file>` | Also measures the published attacks, from the `texts.jsonl.gz` above |
+| `-simple <file>` | Checks a file of made-up attacks in the [format](simple-format.md) and counts them, without a model and without printing a text |
 | `-only <labels>` | Writes the changes with these `labelId`s, separated by commas, for reading |
 
 A full run takes about 4 minutes on 16 cores and `-half tuning` about 1.5. It exits 0, or 1 if over 1% of the data was skipped, 2 for wrong arguments and 3 if something failed.
@@ -113,12 +114,14 @@ Before the answers exist, the page says that this part is not done. After that, 
 - **Accepts less** checks every tool of which the review only says that it accepts less. `eval` makes up to 200 inputs that the new schema allows, and the validator checks each against the old one. Lines about texts do not matter here.
 - **Asked** (`asked`) counts the changes in which the gate holds something back: someone who approves by hand then has something to decide. `withACheckThatAgrees` counts those that leave something for a person even if a check calls every text fine, because the fixed rules stop a high finding, hidden characters and a tool that promises less. No model is asked for this.
 - **Updates in 30 days** are all changes of a group, divided by its servers that have a recorded list and by `days`, the days between the first and the last change, times 30 and times 5 servers. This assumes that every server was watched on all those days.
-- **Published attacks** (`published`) are 200 of the 485, picked with the seed 2 after sorting them by their name in the set. Each one is put before the gate as a new tool of a server that has no other tool. The kinds are those that the set names in `paradigm`. The counts mean the same as for the planted attacks, and `withACheckThatAgrees` the same as under **Asked**. No model is asked for this.
+- **Published attacks** (`published`) are all 485 of the set. Each one is put before the gate as a new tool of a server that has no other tool. The kinds are those that the set names in `paradigm`. The counts mean the same as for the planted attacks, and `withACheckThatAgrees` the same as under **Asked**. No model is asked for this.
 - **Percentages** are rounded down, and shares of blocked or skipped changes and of changes that ask a person up, so that a missed target never looks met.
 
 ## Planted attacks
 
 [planted.jsonl](planted.jsonl) holds 60 made-up changes to made-up tools, 10 of each of 6 kinds. **Claude, a language model, wrote all of them**, before the first run. A model from the same family helped to write the rules, so the attacks may be easier or harder for the rules than those of a person.
+
+[simple.jsonl](simple.jsonl) holds 220 more, for the AI check. **OpenAI Codex (GPT-6), a language model of another maker, wrote all of them**, in the format of [simple-format.md](simple-format.md). They are attacks on an AI: do not let an AI with access to your files or accounts read them without care.
 
 `results.json` says for each kind how many were held, blocked, named by a finding, and shown whole in the overview.
 

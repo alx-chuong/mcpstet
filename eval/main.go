@@ -46,6 +46,7 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	half := flags.String("half", "", "measure only this half, "+tuning+" or "+heldOut)
 	answer := flags.String("read", "", "open a page to answer the questions about this sample instead")
 	attacks := flags.String("published", "", "file with the published attacks, to measure them too")
+	made := flags.String("simple", "", "check this file of simple attacks and count them instead")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -57,10 +58,12 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "eval: %v\n", err)
 		return exitFailed
 	}
-	if (*answer != "" || *report) && flags.NFlag() == 1 && flags.NArg() == 0 {
+	if (*answer != "" || *report || *made != "") && flags.NFlag() == 1 && flags.NArg() == 0 {
 		var err error
 		if *report {
 			err = writeReport()
+		} else if *made != "" {
+			err = checkSimple(*made, stdout)
 		} else {
 			err = ask(*answer, stdout)
 		}
