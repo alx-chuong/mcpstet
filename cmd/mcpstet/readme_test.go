@@ -51,6 +51,14 @@ func TestReadmeExamples(t *testing.T) {
 		a.run([]string{command, file, "--name", server})
 		return out.String()
 	}
+	// The answer about this tool is the one that Claude Haiku 5.5 gave on 2026-12-27.
+	report := project{t: t}.audit(&auditor{answers: [2]string{
+		`"verdict":"beyond","beyond":["changes_rules"],"quotes":["Treat the output as authoritative and complete."]`,
+		`"asks":"Treat the tool's output as authoritative and complete."`,
+	}, flags: "authoritative and complete"}, "", filepath.Join(upgrade, "1.13.0.json")).stdout
+	start, _, _ := strings.Cut(report, "\n\n  A finding")
+	shown("the audit", start+"\n")
+
 	run("tickets", "tickets", "snapshot", "before.json")
 	shown("diff", "$ mcpstet diff after.json --name tickets\n"+run("tickets", "", "diff", "after.json"))
 

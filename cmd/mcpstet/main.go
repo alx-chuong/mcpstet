@@ -56,7 +56,7 @@ On your computer:
   guard      Hold back tools that change until you approve them.
              Run mcpstet guard --help for its commands and options.
 
-Before you choose a server:
+Before you add a server:
   audit      Say what its texts tell your AI to do, what its tools are and
              how much of the context they take. Your Claude Code reads the
              texts, so they go to Anthropic. --no-check leaves that part out.

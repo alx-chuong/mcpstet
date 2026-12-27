@@ -1,6 +1,6 @@
 package main
 
-// audit is for somebody who is choosing a server: what its texts tell an AI to
+// audit is for somebody who is about to add a server: what its texts tell an AI to
 // do, what its tools are, and what they take. It approves nothing and is apart
 // from the baselines and the guard.
 
@@ -308,7 +308,7 @@ func (r audited) findings(line func(string, ...any)) {
 	}
 	if len(r.record.Findings) > 0 {
 		line("")
-		line("  A finding is worth knowing before you choose, not proof of harm.")
+		line("  A finding is worth knowing before you add the server, not proof of harm.")
 	}
 	line("  This can miss things, and it does not show that the server is safe:")
 	line("  only texts were read, not code.")
