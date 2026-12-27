@@ -108,6 +108,22 @@ go run . -report    # writes docs/EVALUATION.md again
 
 Before the answers exist, the page says that this part is not done. After that, `eval` checks that every picked change is answered once, that `reader` is a role and not a name, and that a `no` has a reason. A test fails if the page and the files differ.
 
+## The report on what servers tell an AI
+
+Apart from everything above. It reads the latest tool list of servers for texts that steer an AI, and writes [docs/audit/REPORT.md](../docs/audit/REPORT.md). The design is in [docs/audit](../docs/audit/README.md).
+
+```sh
+# Read the lists. The answers file and -out hold texts of servers: keep them out of the repository.
+go run . -data <snapshot> -half held-out -audit <answers file> -ask <Claude Code> \
+  -model claude-haiku-5-5 -effort low -out <file> -counts audit-results.json
+go run . -audit-report    # writes docs/audit/REPORT.md again
+```
+
+- Without `-ask` it counts again from the answers file and asks nothing.
+- `audit-results.json` has the counts and no texts.
+- `audit-verdicts.jsonl` has what the maintainer said about a sample of the findings, picked by chance: worth knowing, not, or not sure. An agent never fills in these answers.
+- A test fails if the report differs from these two files.
+
 ## How it counts
 
 - **A change** has a tool list before and after. The data also records when a server had no list, for example while it was down. Those are counted in `changesWithoutAToolList` and not measured.

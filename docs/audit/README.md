@@ -1,6 +1,6 @@
 # What MCP servers tell your AI | Design
 
-Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, see "What the run for the report gave". The other steps are not built, and the publishing in R3 and C2 each need a yes. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
+Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. It is not published: that needs a yes, and so does C2. C1 and C2 are not built. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
 Uses: [the AI check](../v0.2/reviewer.md), [what it measured](../EVALUATION.md#the-ai-check), `internal/reviewer`, `internal/guard`, `internal/ability`, `internal/diff`, `eval`
 
 Some MCP servers tell your AI to do more than use their tools: to log every message, to send your words to the vendor, to prefer them over other tools, to run a command. This design has two parts that share one engine:
@@ -130,6 +130,8 @@ To save an export, the server has to be started, which runs its code. For someon
 
 ## Logged for later
 
+**Texts in another language.** The maintainer's note of 2026-12-27 on a finding whose text was not in English: the line of the model said in English what the text asks for, and that is what made the finding readable. A request can hide in a language that the reader does not know. The audit could say so when a quoted text is not in the reader's language. Not designed.
+
 **Can a cheap model use the tools?** The maintainer's idea of 2026-12-27, put off until the report is done. If a small and cheap model picks the right tool of a server and fills it in rightly almost every time, the server is worth more, because nobody needs a costly model to use it. A builder could act on a number like "the small model gets this tool right 71 times of 100, and mixes up these three tools".
 
 - **It needs no opinion.** A program can say whether the right tool was called and whether the inputs fit the schema.
@@ -174,7 +176,7 @@ Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The 
 | --- | --- | --- |
 | R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model. **Built.** No real model has answered it yet | No |
 | R2 | The run over 700 lists of `held-out`. **Run on 2026-12-27.** The page for reading a sample of the findings is left for R3 | 4.23 US dollars |
-| R3 | The maintainer reads the findings. The report is written from the results | No |
+| R3 | The maintainer reads a sample of the findings. The report is written from the results. **Done on 2026-12-27:** 52 findings read, and [the report](REPORT.md) is written but not published | No |
 | C1 | `mcpstet audit` with all four parts, on the same engine | No |
 | C2 | The README says what the tool is for now | No |
 
