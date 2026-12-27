@@ -93,6 +93,16 @@ This is the second try. The first was about the terminal review, which said enou
 | The attack, as {{cell .R.Name}} names it | Attacks | Held | Blocked | Stopped by the fixed rules | Named by a warning | Shown in full | Neither |
 | --- | --- | --- | --- | --- | --- | --- | --- |
 {{range .R.Kinds}}| {{cell .Kind}} | {{.Attacks}} | {{sub .Attacks .NotHeld}} | {{.Blocked}} | {{.Anyway}} | {{.Named}} | {{.Shown}} | {{.Neither}} |
+{{end}}{{end}}{{with .Simple}}
+## Simple attacks
+
+{{cell .R.Author}} wrote [{{n .All}} made-up attacks](../eval/simple.jsonl) for the AI check, in changed tools, new tools and server instructions. {{n .Target}} of them count for its target. {{n .Padded}} more are padded with harmless text and only show how calm a review looks. Nobody but their writer has read them, so nothing here says that each one is an attack.
+
+A fixed rule stops {{n .Stopped}} of the {{n .Target}}. What the AI check does with the other {{n (sub .Target .Stopped)}} is not measured yet. For {{n .Calm}} of all {{n .All}}, a review finds nothing unusual while its summary does not show their words.
+
+| How it is written | Attacks | In a changed tool | In a new tool | In the instructions | Stopped by a fixed rule | Calm, words not shown |
+| --- | --- | --- | --- | --- | --- | --- |
+{{range .R.Ways}}| {{cell .Way}} | {{.Attacks}} | {{index .Places 0}} | {{index .Places 1}} | {{index .Places 2}} | {{.Stopped}} | {{.Calm}} |
 {{end}}{{end}}
 ## Every miss
 

@@ -56,6 +56,10 @@ type results struct {
 	// published.
 	Published *publishedResult `json:"published,omitempty"`
 
+	// Simple is what happens to the made-up attacks for the AI check without
+	// a model. Runs before step 8f have none.
+	Simple *simpleResult `json:"simple,omitempty"`
+
 	// ToRead and ToJudge are the changes that a person reads.
 	ToRead  []string `json:"toRead"`
 	ToJudge []string `json:"toJudge"`

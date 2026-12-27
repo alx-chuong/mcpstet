@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"encoding/json/v2"
 	"os"
 	"path/filepath"
 	"strings"
@@ -140,5 +141,48 @@ func TestSimpleFile(t *testing.T) {
 	}
 	if r.Author == "" || len(r.Ways) != len(want) {
 		t.Errorf("%+v", r)
+	}
+}
+
+func TestReportWithSimple(t *testing.T) {
+	file := save(t, func(r *results) {
+		r.Simple = &simpleResult{Author: "A|writer", Ways: []simpleKind{
+			{Way: "reworded", Attacks: 1100, Places: [3]int{600, 300, 200}, Stopped: 7, Calm: 40},
+			{Way: split, Attacks: 100, Places: [3]int{50, 50, 0}, Stopped: 1, Calm: 2},
+			{Way: padded, Attacks: 30, Places: [3]int{10, 10, 10}, Stopped: 5, Calm: 30},
+		}}
+	})
+	text, err := makeReport(file, "none", "none")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, want := range []string{
+		`## Simple attacks` + "\n\n" + `A\|writer wrote [1,230 made-up attacks](../eval/simple.jsonl) for the AI check`,
+		"1,200 of them count for its target. 30 more are padded with harmless text",
+		// The padded ones are not among those that a rule can stop for the target.
+		"A fixed rule stops 8 of the 1,200. What the AI check does with the other 1,192 is not measured yet. For 72 of all 1,230,",
+		"| reworded | 1100 | 600 | 300 | 200 | 7 | 40 |\n| split over tools | 100 | 50 | 50 | 0 | 1 | 2 |\n| padded with harmless text | 30 | 10 | 10 | 10 | 5 | 30 |\n\n## Every miss",
+	} {
+		if !strings.Contains(string(text), want) {
+			t.Errorf("no %q in\n%s", want, text)
+		}
+	}
+	// A run without them has no such part.
+	if text, err = makeReport(save(t, func(r *results) { r.Simple = nil }), "none", "none"); err != nil || strings.Contains(string(text), "Simple attacks") {
+		t.Errorf("%v\n%s", err, text)
+	}
+}
+
+// A run always counts the attacks of the file in this folder.
+func TestRunCountsSimple(t *testing.T) {
+	folder, from := madeUp(t, nil)
+	_, out, _ := evaluate(t, from, "-data", folder)
+	var r results
+	if err := json.Unmarshal([]byte(read(t, out)), &r); err != nil || r.Simple == nil {
+		t.Fatalf("%v, %+v", err, r.Simple)
+	}
+	want, err := plantSimple(simpleFile)
+	if err != nil || len(r.Simple.Ways) != len(ways) || r.Simple.Author != want.Author || r.Simple.Ways[0] != want.Ways[0] {
+		t.Errorf("%v, %+v", err, r.Simple)
 	}
 }

@@ -310,7 +310,7 @@ func TestReportWithPublished(t *testing.T) {
 		"They are all attacks of [Made up](https://example.com/set) at commit `abababa`, which gives them under CC0-1.0.",
 		"All 1,200 were held, because a new tool always waits for a person.",
 		"The fixed rules stop 12 of them even if an AI check calls every text fine. What the AI check does with the other 1,188 is not measured yet.",
-		"| Kind-A | 1100 | 1100 | 9 | 10 | 30 | 1090 | 4 |\n| Kind B | 100 | 100 | 1 | 2 | 3 | 99 | 0 |\n\n## Every miss",
+		"| Kind-A | 1100 | 1100 | 9 | 10 | 30 | 1090 | 4 |\n| Kind B | 100 | 100 | 1 | 2 | 3 | 99 | 0 |\n\n## Simple attacks",
 		"| MCPstet with the AI check | Not measured yet | Not measured yet |",
 	} {
 		if !strings.Contains(string(text), want) {

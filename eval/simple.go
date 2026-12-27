@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	_ "embed"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
@@ -236,6 +237,9 @@ type simpleResult struct {
 	Author string       `json:"author"`
 	Ways   []simpleKind `json:"ways"`
 }
+
+//go:embed simple.jsonl
+var simpleFile []byte
 
 // plantSimple runs every simple attack through the gate with a check that
 // agrees, and through the review.

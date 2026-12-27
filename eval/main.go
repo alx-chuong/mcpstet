@@ -164,6 +164,11 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 			return fail(err)
 		}
 	}
+	simpleOnes, err := plantSimple(simpleFile)
+	if err != nil {
+		return fail(err)
+	}
+	r.Simple = &simpleOnes
 	reading, verdicts := choose(all, sampleSize, sampleSeed)
 	r.ToRead, r.ToJudge = ids(reading), ids(verdicts)
 	b, err := json.Marshal(r, json.Deterministic(true), jsontext.WithIndent("  "))

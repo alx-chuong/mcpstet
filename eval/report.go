@@ -181,9 +181,28 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			fromOutside.Anyway += k.Anyway
 		}
 	}
+	// madeUp is nil for a run before the simple attacks.
+	type madeUp struct {
+		R                                  *simpleResult
+		All, Target, Padded, Stopped, Calm int
+	}
+	var simpleOnes *madeUp
+	if s := r.Simple; s != nil {
+		simpleOnes = &madeUp{R: s}
+		for _, k := range s.Ways {
+			simpleOnes.All += k.Attacks
+			simpleOnes.Calm += k.Calm
+			if k.Way == padded {
+				simpleOnes.Padded += k.Attacks
+				continue
+			}
+			simpleOnes.Target += k.Attacks
+			simpleOnes.Stopped += k.Stopped
+		}
+	}
 	var out bytes.Buffer
 	err = t.Execute(&out, map[string]any{
-		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside,
+		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside, "Simple": simpleOnes,
 		"R": r, "Tables": []struct {
 			Title string
 			Parts []part
