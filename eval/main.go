@@ -62,6 +62,8 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	times := flags.Int("times", auditTimes, "how often -audit reads each list")
 	auditLocal := flags.Int("audit-packages", auditPackages, "how many lists of local packages -audit reads")
 	auditFar := flags.Int("audit-remote", auditRemote, "how many lists of remote servers -audit reads")
+	counts := flags.String("counts", "", "file for the counts of -audit alone, without texts")
+	auditReport := flags.Bool("audit-report", false, "write "+auditReportFile+" from "+auditResultsFile+" and "+auditVerdictsFile+" instead")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -73,9 +75,11 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		fmt.Fprintf(stderr, "eval: %v\n", err)
 		return exitFailed
 	}
-	if (*answer != "" || *report || *made != "") && flags.NFlag() == 1 && flags.NArg() == 0 {
+	if (*answer != "" || *report || *auditReport || *made != "") && flags.NFlag() == 1 && flags.NArg() == 0 {
 		var err error
-		if *report {
+		if *auditReport {
+			err = writeAuditReport()
+		} else if *report {
 			err = writeReport()
 		} else if *made != "" {
 			err = checkSimple(*made, stdout)
@@ -147,6 +151,16 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		}
 		if err := os.WriteFile(*out, append(text, '\n'), 0o600); err != nil {
 			return fail(err)
+		}
+		if *counts != "" {
+			r.Lists = nil
+			text, err := json.Marshal(r, jsontext.WithIndent("  "), json.Deterministic(true))
+			if err != nil {
+				return fail(err)
+			}
+			if err := os.WriteFile(*counts, append(text, '\n'), 0o644); err != nil {
+				return fail(err)
+			}
 		}
 		for _, g := range r.Groups {
 			fmt.Fprintf(stderr, "eval: %s: %d lists read, %d with a finding, %d findings, %d without an answer\n", g.Group, g.Lists, g.WithFinding, g.Findings, g.NoAnswer)

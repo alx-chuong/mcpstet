@@ -12,6 +12,7 @@ import (
 	"os"
 	"slices"
 	"strconv"
+	"strings"
 	"sync"
 	"time"
 
@@ -27,6 +28,11 @@ const (
 	auditRemote   = 200
 	auditTimes    = 3
 	auditSeed     = 5
+
+	// lookAlike is in every finding of one family of remote servers that
+	// differ only in the product they name. They are counted apart, so that
+	// one maker does not decide the numbers of all remote servers.
+	lookAlike = "start_here.hop"
 )
 
 // auditAnswer is one answer of the model, as it is kept in the answers file.
@@ -193,22 +199,34 @@ type auditGroup struct {
 	NoLine int            `json:"noLine"`
 	// Lost counts the readings without an answer where another had one.
 	Lost int `json:"lost"`
+	// LookAlikeLists and LookAlikeFindings are those of the family that is
+	// counted apart. They are in the counts above too.
+	LookAlikeLists    int `json:"lookAlikeLists"`
+	LookAlikeFindings int `json:"lookAlikeFindings"`
+}
+
+// isLookAlike reports whether a finding is one of the family.
+func isLookAlike(lines []string) bool {
+	return slices.ContainsFunc(lines, func(l string) bool { return strings.Contains(l, lookAlike) })
 }
 
 // audited is the whole run. It holds texts of servers, so it stays out of the
 // repository.
 type audited struct {
-	Snapshot string        `json:"snapshot"`
-	Half     string        `json:"half"`
-	Seed     uint64        `json:"seed"`
-	Times    int           `json:"times"`
-	Model    string        `json:"model"`
-	Effort   string        `json:"effort"`
-	Models   []string      `json:"models"`
-	Cost     float64       `json:"costUSD"`
-	Missing  int           `json:"missing"`
-	Groups   []auditGroup  `json:"groups"`
-	Lists    []auditedList `json:"lists"`
+	Snapshot string   `json:"snapshot"`
+	Date     string   `json:"date"`
+	Half     string   `json:"half"`
+	Seed     uint64   `json:"seed"`
+	Times    int      `json:"times"`
+	Model    string   `json:"model"`
+	Effort   string   `json:"effort"`
+	Models   []string `json:"models"`
+	Cost     float64  `json:"costUSD"`
+	Missing  int      `json:"missing"`
+	// Questions counts the questions to the model, with those for the lines.
+	Questions int           `json:"questions"`
+	Groups    []auditGroup  `json:"groups"`
+	Lists     []auditedList `json:"lists,omitzero"`
 }
 
 // latestLists picks the latest list of n servers of a group with a fixed
@@ -252,6 +270,7 @@ func cmpString(a, b string) int {
 func runAudit(d *data, a *auditor, snapshot, half string, packagesN, remoteN, times int, seed uint64, workers int) audited {
 	lists := slices.Concat(latestLists(d, packages, packagesN, seed), latestLists(d, remote, remoteN, seed))
 	models := map[string]bool{}
+	questions := 0
 	var mu sync.Mutex
 	lists = parallelN(workers, lists, func(l auditedList) auditedList {
 		raw, err := d.list(l.List)
@@ -277,6 +296,7 @@ func runAudit(d *data, a *auditor, snapshot, half string, packagesN, remoteN, ti
 			l.Findings = append(l.Findings, auditedFinding{Names: f.Names, Instructions: f.Instructions, Unsure: f.Unsure, Kinds: kinds, Heading: f.Heading, Seen: f.Seen, Lines: f.Lines()})
 		}
 		mu.Lock()
+		questions += len(r.Runs)
 		for _, run := range r.Runs {
 			l.Cost += run.Cost
 			if run.Model != "" {
@@ -286,7 +306,7 @@ func runAudit(d *data, a *auditor, snapshot, half string, packagesN, remoteN, ti
 		mu.Unlock()
 		return l
 	})
-	out := audited{Snapshot: snapshot, Half: half, Seed: seed, Times: times, Model: a.model.Name, Effort: a.model.Effort, Models: []string{}, Lists: lists}
+	out := audited{Date: time.Now().UTC().Format(time.DateOnly), Questions: questions, Snapshot: snapshot, Half: half, Seed: seed, Times: times, Model: a.model.Name, Effort: a.model.Effort, Models: []string{}, Lists: lists}
 	for m := range models {
 		out.Models = append(out.Models, m)
 	}
@@ -312,6 +332,12 @@ func runAudit(d *data, a *auditor, snapshot, half string, packagesN, remoteN, ti
 			g.Findings += len(l.Findings)
 			g.NoLine += l.NoLine
 			g.Lost += l.Lost
+			// A list is of the family if one finding is, and then all its
+			// findings are counted with it.
+			if slices.ContainsFunc(l.Findings, func(f auditedFinding) bool { return isLookAlike(f.Lines) }) {
+				g.LookAlikeLists++
+				g.LookAlikeFindings += len(l.Findings)
+			}
 			for _, f := range l.Findings {
 				g.ByKind[f.Heading]++
 				g.BySeen[strconv.Itoa(f.Seen)]++
