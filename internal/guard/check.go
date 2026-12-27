@@ -205,6 +205,9 @@ const (
 	problemLimit   problem = "limit"
 )
 
+// ProblemText says in words why [AskOnce] or [RunWith] gave no answer.
+func ProblemText(code string) string { return problem(code).text() }
+
 func (p problem) text() string {
 	switch p {
 	case problemStart:
@@ -616,6 +619,54 @@ func runOf(out []byte) Run {
 // ask runs the program once, in a folder of its own, with only the variables
 // that say where things are.
 func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]reviewer.Answer, Run, problem) {
+	out, run, failed := raw(ctx, c, reviewer.Prompt, reviewer.Schema, data)
+	if failed != "" {
+		return nil, run, failed
+	}
+	answers, err := q.Check(out)
+	if err != nil {
+		return nil, run, problemAnswer
+	}
+	return answers, run, ""
+}
+
+// RunOnce gives the program one question with a prompt and a form of an
+// answer of the caller, and returns what it answered, unchecked. The audit
+// uses it. The run is the same as that of the check: no tools, no servers, a
+// folder of its own, and it keeps nothing.
+func RunOnce(ctx context.Context, c Check, prompt, schema string, data []byte) ([]byte, Run, string) {
+	return RunWith(ctx, c, Model{}, prompt, schema, data)
+}
+
+// Model names the model that Claude Code is to use and how hard it is to
+// think. Empty fields leave it to Claude Code, as the check of the guard does.
+type Model struct {
+	// Name is a full name or an alias that Claude Code knows.
+	Name string
+	// Effort is low, medium, high, xhigh or max.
+	Effort string
+}
+
+// RunWith is RunOnce with a model of the caller. Another program than Claude
+// Code gets no word about it.
+func RunWith(ctx context.Context, c Check, m Model, prompt, schema string, data []byte) ([]byte, Run, string) {
+	out, run, failed := raw(ctx, c, prompt, schema, data, m.args()...)
+	return out, run, string(failed)
+}
+
+func (m Model) args() []string {
+	var args []string
+	if m.Name != "" {
+		args = append(args, "--model", m.Name)
+	}
+	if m.Effort != "" {
+		args = append(args, "--effort", m.Effort)
+	}
+	return args
+}
+
+// raw runs the program once and returns its answer as it is.
+func raw(ctx context.Context, c Check, system, schema string, data []byte, more ...string) ([]byte, Run, problem) {
 	removeOld(checkPrefix, time.Now())
 	folder, err := os.MkdirTemp("", checkPrefix)
 	if err != nil {
@@ -624,7 +675,7 @@ func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]revi
 	// Windows refuses it while a program that was just ended is still there.
 	defer files.Retry(func() error { return os.RemoveAll(folder) })
 	prompt := filepath.Join(folder, "prompt.txt")
-	if os.WriteFile(prompt, []byte(reviewer.Prompt), 0o600) != nil || os.WriteFile(filepath.Join(folder, "schema.json"), []byte(reviewer.Schema), 0o600) != nil {
+	if os.WriteFile(prompt, []byte(system), 0o600) != nil || os.WriteFile(filepath.Join(folder, "schema.json"), []byte(schema), 0o600) != nil {
 		return nil, Run{}, problemStart
 	}
 	command := c.Command
@@ -633,8 +684,9 @@ func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]revi
 		// keeps the sign-in. --strict-mcp-config keeps it from starting servers,
 		// guarded ones too, which would check again.
 		command = []string{c.Claude, "-p", "--safe-mode", "--tools", "", "--strict-mcp-config", "--disallowedTools", "mcp__*",
-			"--system-prompt-file", prompt, "--json-schema", strings.TrimSpace(reviewer.Schema),
+			"--system-prompt-file", prompt, "--json-schema", strings.TrimSpace(schema),
 			"--output-format", "stream-json", "--verbose", "--no-session-persistence"}
+		command = append(command, more...)
 	}
 	ctx, cancel := context.WithTimeout(ctx, checkTimeout)
 	defer cancel()
@@ -673,11 +725,7 @@ func ask(ctx context.Context, c Check, q reviewer.Question, data []byte) ([]revi
 	case err != nil || code != 0:
 		return nil, run, problemFailed
 	}
-	answers, err := q.Check(out)
-	if err != nil {
-		return nil, run, problemAnswer
-	}
-	return answers, run, ""
+	return out, run, ""
 }
 
 // readRun takes the answer out of what Claude Code wrote, if the run had no

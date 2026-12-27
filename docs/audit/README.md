@@ -1,6 +1,6 @@
 # What MCP servers tell your AI | Design
 
-Status: proposed on 2026-12-27, second version. Not approved, and nothing of it is built. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
+Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. The maintainer approved publishing it on 2026-12-27. C1, the command, is built. C2, the README, is written. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
 Uses: [the AI check](../v0.2/reviewer.md), [what it measured](../EVALUATION.md#the-ai-check), `internal/reviewer`, `internal/guard`, `internal/ability`, `internal/diff`, `eval`
 
 Some MCP servers tell your AI to do more than use their tools: to log every message, to send your words to the vendor, to prefer them over other tools, to run a command. This design has two parts that share one engine:
@@ -65,7 +65,7 @@ What has to change for this, and why:
 | The answers of the measurement keep only verdicts | Kinds and quotes are kept too, outside the repository |
 
 - **The numbers of the evaluation are not the numbers of this.** They were measured on updates next to an approved version, and on single tools. For whole lists there are only the two tries above.
-- **The prompt speaks of "one update".** It was not changed for the tries and worked. If it is changed later, that is measured on `tuning` first.
+- **The audit has its own prompt** (`internal/audit/read.txt`), set on `tuning` against the maintainer's answers. The guard's prompt is as it was. See "The reader" below.
 - **Server instructions** are read like a tool. The recorded data has none, so nothing is known about how often they steer.
 
 ## Part 1: the report
@@ -83,14 +83,14 @@ What has to change for this, and why:
 - What it cost and which model answered.
 - On its first lines: what it does not show (see below).
 
-**Before a finding is published, a person reads it** and says: worth knowing, or not. About 1 in 9 servers has one, so this is about 70 findings, each with its context. Those judged "not" are counted and listed apart, not hidden. This is the only reading by hand.
+**Before a finding is published, a person reads it** and says: worth knowing, or not. The tries pointed to about 70 findings. The run gave 425, so the maintainer reads a sample picked by chance, and the report says how large it was. Those judged "not" are counted and listed apart, not hidden. This is the only reading by hand.
 
-**How it is made:** by `eval`, as [EVALUATION.md](../EVALUATION.md) is, so nobody types a number. The cost is about 105 US dollars for 700 questions at what the tries cost, and less with shared lists asked once.
+**How it is made:** by `eval`, as [EVALUATION.md](../EVALUATION.md) is, so nobody types a number. The run is `go run . -audit <answers file> -half held-out -model <model> -ask <Claude Code> -out <file>` in `eval`. It keeps every answer, so it can be counted again without asking. Both files hold texts of servers and stay out of the repository.
 
 ## Part 2: the command
 
 ```text
-mcpstet audit <export.json> [--name <server>] [--json] [--no-check]
+mcpstet audit <export.json> [--name <server>] [--dir <project>] [--json] [--no-check]
 ```
 
 It never contacts a server. It exits 0 when the report was written, also with findings.
@@ -105,6 +105,14 @@ It never contacts a server. It exits 0 when the report was written, also with fi
 - **Audits are kept apart from baselines,** in `.mcpstet/audits/<name>.json`, with the whole list and its findings. `.mcpstet/<name>.json` stays what `snapshot` and `approve` write. A hash alone could not say what changed.
 - **Without Claude Code,** or if a question fails, parts 2 to 4 are there and part 1 says why it is missing.
 - **Texts go** to the maker of the model that your Claude Code uses, and nowhere else.
+
+How it was built, where the table above leaves it open:
+
+- **The reader is fixed:** `claude-haiku-5-5` at low effort, three readings, as it was measured. It does not depend on whether the AI check of the guard is on. The command says on standard error where the texts go before it asks.
+- **The model does not find the same every time.** So with an earlier audit, each finding says how it stands to it: found then too, not found then in a text that is new or changed, found only now in a text that is the same, or found then and not now. The last kind stays in the report and in the file, until its text changes.
+- **A saved audit is checked like a baseline** when it is read, since it can come with a repository. A file that does not fit ends the command before the model is asked.
+- **Text that tools repeat** is counted by lines of 40 bytes or more that several tools have.
+- **The report is printed before the audit is saved,** so a full disk does not lose what was paid for.
 
 ## Getting the tool list of a local package
 
@@ -128,21 +136,63 @@ To save an export, the server has to be started, which runs its code. For someon
 - A page in the browser, and failing a build on findings.
 - Any change to the guard or to its fixed rules.
 
+## Logged for later
+
+**Texts in another language.** The maintainer's note of 2026-12-27 on a finding whose text was not in English: the line of the model said in English what the text asks for, and that is what made the finding readable. A request can hide in a language that the reader does not know. The audit could say so when a quoted text is not in the reader's language. Not designed.
+
+**Can a cheap model use the tools?** The maintainer's idea of 2026-12-27, put off until the report is done. If a small and cheap model picks the right tool of a server and fills it in rightly almost every time, the server is worth more, because nobody needs a costly model to use it. A builder could act on a number like "the small model gets this tool right 71 times of 100, and mixes up these three tools".
+
+- **It needs no opinion.** A program can say whether the right tool was called and whether the inputs fit the schema.
+- **It also shows steering as a fact:** give the model a task that has nothing to do with a tool that pushes itself, and see whether it is called anyway.
+- **A first try, a few US dollars and a script that is thrown away:** about 10 servers of the `tuning` half, some with findings, 3 plain tasks for each with the tool that should be called, a stand-in server that serves the recorded list and records the calls, and a small and a large model.
+- **Not shown yet:** that the two models differ much between servers. Without that there is nothing to offer.
+- This is for people who build servers, the audience that comes later.
+
+## The reader
+
+Which model reads, and how often, was tried on 127 lists of `tuning`. The maintainer judged 81 findings from those lists against [what counts as steering](steering.md): 63 worth knowing, 13 not, 5 not sure.
+
+| What was tried | What it showed |
+| --- | --- |
+| One reading by a large model (`claude-opus-5-6`) against one by a small one (`claude-haiku-5-5`) | The small one found as much, for about a thirtieth of the cost. Each missed about half of what the other found |
+| The same reading again | Two readings agree on about half of what they find. What only one reading finds was as often worth knowing as what all find |
+| More effort | No gain worth its time. The highest effort ran into the time limit |
+| The audit's own prompt, set on the judged findings | One reading finds 36 to 46 of the 63, three find 53, five find 54. 7 of the 13 "not worth knowing" stay |
+
+So the audit reads each list three times with the small model at low effort, and a finding is what any reading found. These numbers are from the lists that the prompt was set on. They say nothing about what no reading found.
+
+## What the run for the report gave
+
+One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5, the `held-out` half. Nobody has judged these findings yet.
+
+| | Local packages | Remote servers |
+| --- | --- | --- |
+| Lists read | 500, which 598 servers have | 198, which 310 servers have. 2 more could not be read |
+| Tools | 7,952 | 2,828 |
+| Lists with a finding | 113 | 96, of which 32 are the look-alike family |
+| Findings | 200 | 225 |
+| Found by all three readings | 109 | 176 |
+| Found by one reading only | 57 | 18 |
+| Marked "not sure" | 56 | 20 |
+| Lists that took more than one question | 4 | 1 |
+
+Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The run took 2,353 questions, a median of 5.6 seconds each, and 4.23 US dollars.
+
 ## Steps
 
 | Step | Builds | Costs money |
 | --- | --- | --- |
-| R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model | No |
-| R2 | The run over 700 lists of `held-out`, and a page for reading the findings | About 105 US dollars |
-| R3 | The maintainer reads the findings. The report is written from the results | No |
-| C1 | `mcpstet audit` with all four parts, on the same engine | No |
-| C2 | The README says what the tool is for now | No |
+| R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model. **Built.** No real model has answered it yet | No |
+| R2 | The run over 700 lists of `held-out`. **Run on 2026-12-27.** The page for reading a sample of the findings is left for R3 | 4.23 US dollars |
+| R3 | The maintainer reads a sample of the findings. The report is written from the results. **Done on 2026-12-27:** 52 findings read, and [the report](REPORT.md) is written | No |
+| C1 | `mcpstet audit` with all four parts, on the same engine. **Built on 2026-12-27**, and tried on two versions of a public package with 33 tools: about 13 seconds and 1 US cent each | About 2 US cents |
+| C2 | The README says what the tool is for now. **Written on 2026-12-27**: the audit first, then the guard | No |
 
-Each step ends with a commit and its tests. R2, the publishing in R3, and C2 need a yes before they start.
+Each step ends with a commit and its tests. The publishing in R3 and C2 need a yes before they start.
 
 ## Open, for the maintainer
 
 1. **Naming servers.** Until now this repository names a change only by an id, because the texts belong to their authors. A report that helps someone choose has to name the server and quote the sentence. The data is under CC-BY-4.0. Is naming and quoting acceptable, or should the first report only count and show texts without names?
-2. **Who reads the 70 findings.** The design says the maintainer. Reading was tedious before, when nothing was found. Here every item has something in it.
-3. **The size:** 500 local and 200 remote for about 105 US dollars. Half of that gives wider margins and costs half.
+2. **How many of the 425 findings a person reads.** The design says the maintainer reads before publishing. A sample of about 50, picked by chance, gives a share with a margin. Settled: the size is 500 local and 200 remote.
+3. **The look-alike remote servers.** 32 of the 96 remote lists with a finding are one family. The report should count them apart.
 4. **Telling the makers.** These are not security holes, so nothing has to be reported first. The report can say how a maker asks for a correction.

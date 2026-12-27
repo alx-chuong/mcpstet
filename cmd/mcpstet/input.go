@@ -18,11 +18,15 @@ type input struct {
 	json   bool
 	// terminal keeps the review out of the browser.
 	terminal bool
+	// noCheck leaves the model out of an audit.
+	noCheck bool
 }
 
 // reads reports whether a command only reads, so it can take --json and
 // standard input.
-func reads(command string) bool { return command == "verify" || command == "diff" }
+func reads(command string) bool {
+	return command == "verify" || command == "diff" || command == "audit"
+}
 
 // parse accepts flags before and after the file. The flag package stops at the
 // first positional argument, so it runs again on what follows.
@@ -44,6 +48,10 @@ func parse(command string, args []string) (input, error) {
 	} else {
 		known = append(known, "terminal")
 	}
+	if command == "audit" {
+		flags.BoolVar(&in.noCheck, "no-check", false, "")
+		known = append(known, "no-check")
+	}
 	var files []string
 	for {
 		if err := flags.Parse(args); err != nil {
@@ -56,10 +64,18 @@ func parse(command string, args []string) (input, error) {
 		args = flags.Args()[1:]
 	}
 	switch {
+	case len(files) == 0 && command == "audit":
+		return in, errors.New("audit needs an export file: mcpstet audit <export.json>")
 	case len(files) == 0:
 		return in, fmt.Errorf("%s needs an export file: mcpstet %s <export.json> --name <server>", command, command)
 	case len(files) > 1:
 		return in, fmt.Errorf("%s takes one export file, got %d", command, len(files))
+	case in.server == "" && command == "audit":
+		if in.dir != "." {
+			return in, errors.New("--dir needs --name with audit: they say where the audit is saved")
+		}
+		in.file = files[0]
+		return in, nil
 	case in.server == "":
 		return in, fmt.Errorf("--name is required: it names the server and selects .mcpstet/<name>.json")
 	case files[0] == "-" && !reads(command):
@@ -95,7 +111,7 @@ func unknownFlag(command string, known []string, name string) error {
 	case name == "terminal":
 		return errors.New("--terminal works only with snapshot, approve, guard on and guard review")
 	case name == "json":
-		return errors.New("--json works only with verify, diff and guard status")
+		return errors.New("--json works only with verify, diff, audit and guard status")
 	case !reads(command) && (name == "yes" || name == "y" || name == "force" || name == "f"):
 		return fmt.Errorf("--%s does not exist: %s always asks a person to confirm", name, command)
 	}

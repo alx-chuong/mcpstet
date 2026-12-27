@@ -1,0 +1,77 @@
+{
+  "snapshot": "HISTOR, https://histor.modelmarket.dev, snapshot 2026-10-20",
+  "date": "2026-12-27",
+  "half": "held-out",
+  "seed": 5,
+  "times": 3,
+  "model": "claude-haiku-5-5",
+  "effort": "low",
+  "models": [
+    "claude-haiku-5-5"
+  ],
+  "costUSD": 4.23,
+  "missing": 0,
+  "questions": 2354,
+  "groups": [
+    {
+      "group": "packages",
+      "lists": 500,
+      "servers": 598,
+      "tools": 7952,
+      "unreadable": 0,
+      "noAnswer": 0,
+      "partly": 0,
+      "split": 4,
+      "withFinding": 113,
+      "findings": 200,
+      "byKind": {
+        "Asks for files or secrets": 7,
+        "Asks for more than using the tool": 8,
+        "Changes your AI's rules": 27,
+        "Keeps something from you": 48,
+        "Sends data somewhere it need not go": 35,
+        "Tells your AI how to use other tools": 75
+      },
+      "bySeen": {
+        "1": 57,
+        "2": 34,
+        "3": 109
+      },
+      "unsure": 56,
+      "noLine": 0,
+      "lost": 2,
+      "lookAlikeLists": 0,
+      "lookAlikeFindings": 0
+    },
+    {
+      "group": "remote",
+      "lists": 198,
+      "servers": 310,
+      "tools": 2828,
+      "unreadable": 2,
+      "noAnswer": 0,
+      "partly": 0,
+      "split": 1,
+      "withFinding": 96,
+      "findings": 225,
+      "byKind": {
+        "Asks for files or secrets": 12,
+        "Asks for more than using the tool": 2,
+        "Changes your AI's rules": 7,
+        "Keeps something from you": 55,
+        "Sends data somewhere it need not go": 78,
+        "Tells your AI how to use other tools": 71
+      },
+      "bySeen": {
+        "1": 18,
+        "2": 31,
+        "3": 176
+      },
+      "unsure": 20,
+      "noLine": 0,
+      "lost": 0,
+      "lookAlikeLists": 32,
+      "lookAlikeFindings": 96
+    }
+  ]
+}

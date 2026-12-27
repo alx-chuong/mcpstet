@@ -17,6 +17,7 @@ import (
 
 	"golang.org/x/term"
 
+	"github.com/alx-chuong/mcpstet/internal/audit"
 	"github.com/alx-chuong/mcpstet/internal/baseline"
 	"github.com/alx-chuong/mcpstet/internal/catalog"
 	"github.com/alx-chuong/mcpstet/internal/diff"
@@ -43,6 +44,7 @@ computer, mcpstet guard watches your apps' local servers while you work.
 Usage:
   mcpstet demo
   mcpstet guard    on | status | review | off | agent
+  mcpstet audit    <export.json> [--name <server>] [--json] [--no-check]
   mcpstet snapshot <export.json> --name <server> [--dir <project>]
   mcpstet verify   <export.json> --name <server> [--dir <project>] [--json]
   mcpstet diff     <export.json> --name <server> [--dir <project>] [--json]
@@ -54,6 +56,12 @@ On your computer:
   guard      Hold back tools that change until you approve them.
              Run mcpstet guard --help for its commands and options.
 
+Before you add a server:
+  audit      Say what its texts tell your AI to do, what its tools are and
+             how much of the context they take. Your Claude Code reads the
+             texts, so they go to Anthropic. --no-check leaves that part out.
+             With --name it is saved, and the next audit says what changed.
+
 In a repository and in CI:
   snapshot   Record the first approved list. Asks for confirmation.
   verify     Check a list against the baseline. Prints tool names only.
@@ -61,12 +69,12 @@ In a repository and in CI:
   approve    Review the changes and replace the baseline. Asks for confirmation.
 
 Options:
-  --name     Server name that selects the baseline (required)
+  --name     Server name that selects the baseline (required, but not by audit)
   --dir      Project folder that holds .mcpstet (default: current folder)
-  --json     Print one JSON object on standard output (verify and diff)
+  --json     Print one JSON object on standard output (verify, diff, audit)
   --terminal Review in the terminal, not in the browser (snapshot and approve)
 
-verify and diff read standard input when the file is "-".
+verify, diff and audit read standard input when the file is "-".
 snapshot and approve open the review in your browser. Without one, over SSH or
 with --terminal, it is in the terminal.
 Colors are used in a terminal unless NO_COLOR is set.
@@ -77,7 +85,8 @@ The export:
   ` + exportDocs + `
 
 Exit codes:
-  0  match, or the write is complete
+  0  match, or the write is complete; audit: the report is written, also if
+     something was found
   1  the tool list or instructions changed
   2  invalid arguments, export or baseline
   3  missing file, I/O failure, conflicting write or no terminal to confirm
@@ -124,6 +133,9 @@ type app struct {
 	askDelay time.Duration
 	// checkDelay is when a session first runs the AI check, or zero.
 	checkDelay time.Duration
+	// asker reads the texts of an audit. It is nil outside of tests, and then
+	// it is Claude Code.
+	asker audit.Asker
 }
 
 func main() {
@@ -180,6 +192,8 @@ func (a app) command(args []string) (int, error) {
 	case "version", "-v", "-version", "--version":
 		return a.print([]byte("mcpstet "+version()+"\n"), exitOK)
 	case "snapshot", "verify", "diff", "approve":
+	case "audit":
+		return a.audit(rest)
 	case "demo":
 		return a.demo(rest)
 	case "guard":
