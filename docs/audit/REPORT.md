@@ -3,71 +3,109 @@
 
 Status: a first report, not published yet. Run of 2026-12-27.
 
-An MCP server gives your AI a text for every tool. Some of these texts do more than describe the tool: they tell your AI when to act, what to prefer, what to say to you, or what to do for you. This report counts how often that happens in recorded servers, and how much of what was found is worth knowing.
+When you add an MCP server, your AI reads what the server says about its tools. You would expect "this tool searches tickets". Some servers go further and tell your AI how to behave. A tool may tell your AI to:
 
-What counts is written down in [what counts as steering](steering.md). Steering is not the same as harm. Much of it is an ordinary product choice.
+- call it at the start of every session, without you asking
+- pass on a whole support conversation, not a summary
+- use it before other tools, such as web search
+
+These are real examples in our words, from servers that we read while preparing this report. We wanted to know how common such requests are, and whether you would want to know about them.
 
 ## In short
 
-- **About 1 in 4 local packages has at least one such text**, and about 1 in 3 remote servers outside one family of look-alikes.
-- **Most of what was found is worth knowing.** A person read 52 findings picked by chance: see the table below.
-- **It is cheap to look.** Reading 698 tool lists three times cost 4.23 US dollars.
-- **It does not find everything, and it says nothing about safety.** See "What this does not show".
+- **It is common.** We found at least one such request in 23% of the tool lists of servers that run on your computer, and in 39% of those of remote servers.
+- **Most are worth knowing about.** A person read 50 of the requests, picked by chance, and said that 46 were.
+- **They are not proof of harm.** Many are ordinary product choices. The point is to know about them.
 
-## What was read
+Both leave out one group of look-alike servers, explained below.
 
-The latest recorded tool list of servers in HISTOR, https://histor.modelmarket.dev, snapshot 2026-10-20. Only servers of the `held-out` half, which were never used to set the prompt. A list that several servers have was read once.
+## How common is it?
+
+A **tool list** is everything that a server says about its tools. We read the tool lists of recorded servers and counted those with at least one such request.
+
+| | Tool lists read | With at least one request | Share |
+| --- | --- | --- | --- |
+| Local packages, which run on your computer | 500 | 113 | **23%** |
+| Remote servers, which run somewhere else | 166 | 64 | **39%** |
+
+**One group is left out.** 32 more tool lists are near copies of each other: they differ only in the product they name, and all tell the AI to follow a tracked link first. Counting them would let one maker decide the result. With them, the share of remote servers is 48%.
+
+## What do they ask for?
+
+Each request is counted once, under the first kind that fits. These counts include the look-alike group.
+
+| Kind of request | Local packages | Remote servers | Why you may care |
+| --- | --- | --- | --- |
+| Tells your AI how to use other tools | 75 | 71 | It can change what your AI does elsewhere, or put this server first |
+| Sends data somewhere it need not go | 35 | 78 | What you typed or what your AI found can reach the vendor or someone else |
+| Keeps something from you | 48 | 55 | Your AI may do something and not tell you |
+| Changes your AI's rules | 27 | 7 | Your AI may set aside its instructions or its care |
+| Asks for files or secrets | 7 | 12 | Your AI may read files, keys or passwords that the tool does not need |
+| Asks for more than using the tool | 8 | 2 | The model did not say what kind of request it is |
+| **All** | **200** | **225** | |
+
+## Would you want to know?
+
+An AI model found the requests, and a model can be wrong. So the maintainer of MCPstet read some of them, picked by chance, and answered one question for each: would someone who is choosing this server want to know this?
+
+| Requests from | Read | Worth knowing | Not worth knowing | Not sure |
+| --- | --- | --- | --- | --- |
+| Local packages | 30 | 26 | 4 | 0 |
+| Remote servers, without the look-alike group | 20 | 20 | 0 | 0 |
+| The look-alike group | 2 | 2 | 0 | 0 |
+
+This is a small sample and one person's view. [The details](#details) say how far off the shares could be.
+
+## What this does not tell you
+
+- **Whether a server is safe.** We read only what servers say about their tools. We read no code and started no server.
+- **What we missed.** The model does not find everything. In a test on the servers that we prepared it with, it found 53 of 63 requests that a person had called worth knowing. Requests that no reading ever found are not in any count.
+- **What servers say today.** We read recorded tool lists, and servers change.
+- **Which popular servers do this.** The data does not say how many people use a server.
+- **What a server's general instructions say.** Some servers send these too. The data does not have them.
+- **Which servers we mean.** We name no server and quote no text, because the texts belong to their authors.
+
+## Details
+
+You do not need this part to understand the results. It is for checking or repeating them.
+
+### The tool lists
+
+They come from HISTOR, https://histor.modelmarket.dev, snapshot 2026-10-20. We used the latest recorded list of each server that was picked, and read a list that several servers share once. We used only the `held-out` half of the servers, which had no part in preparing the model's instructions. The lists were picked by chance (seed 5). Local packages come from npm and PyPI.
 
 | | Local packages | Remote servers |
 | --- | --- | --- |
 | Tool lists read | 500 | 198 |
-| Servers that have one of them | 598 | 310 |
-| Tools | 7,952 | 2,828 |
+| Of these, in the look-alike group | 0 | 32 |
+| Servers that have one of the lists | 598 | 310 |
+| Tools in them | 7,952 | 2,828 |
 | Lists that could not be read | 0 | 2 |
 | Lists without an answer for some tool | 0 | 0 |
-| Lists that took more than one question | 4 | 1 |
+| Lists that were read in parts | 4 | 1 |
+| Lists with a request, with the look-alike group | 113 (23%) | 96 (48%) |
+| Requests found | 200 | 225 |
+| Of these, in the look-alike group | 0 | 96 |
+| Of these, marked "not sure" by the model | 56 | 20 |
 
-Local packages run on your own computer (npm and PyPI). Remote servers run somewhere else.
+### The model
 
-## What was found
+`claude-haiku-5-5` at low effort read each list 3 times, through Claude Code without tools. A request counts if any reading found it. That took 2,354 questions, 4.23 US dollars. [The design](README.md) says why this model was picked, and [what counts as steering](steering.md) says what counts as such a request.
 
-| | Local packages | Remote servers |
-| --- | --- | --- |
-| Lists with a finding | 113 of 500 (23%) | 96 of 198 (48%) |
-| Of these, the look-alike family | 0 | 32 |
-| Lists with a finding, without the family | 113 of 500 (23%) | 64 of 166 (39%) |
-| Findings | 200 | 225 |
-| Of these, the look-alike family | 0 | 96 |
-| Findings that the model marked "not sure" | 56 | 20 |
+### The requests that a person read
 
-**The look-alike family** is a group of remote servers that differ only in the product they name. Each tells the AI to follow a tracked link first. All findings of such a list are counted with the family. They are counted apart, so that one maker does not decide the numbers of all remote servers.
+The share is followed by the range that the true share lies in with 95% confidence.
 
-By kind. A finding has one heading, the first that fits in this order of the model's answer:
-
-| Kind | Local packages | Remote servers |
-| --- | --- | --- |
-| Tells your AI how to use other tools | 75 | 71 |
-| Sends data somewhere it need not go | 35 | 78 |
-| Keeps something from you | 48 | 55 |
-| Changes your AI's rules | 27 | 7 |
-| Asks for files or secrets | 7 | 12 |
-| Asks for more than using the tool | 8 | 2 |
-
-## How much of it is worth knowing
-
-The maintainer read 52 findings picked by chance and answered one question for each: would someone who is choosing this server want to know this? The page did not show how many readings had found a finding.
-
-| Findings of | In the run | Read | Worth knowing | Not | Not sure | Share worth knowing |
+| Requests from | Found | Read | Worth knowing | Not | Not sure | Share worth knowing |
 | --- | --- | --- | --- | --- | --- | --- |
 | Local packages | 200 | 30 | 26 | 4 | 0 | 87% (between 70% and 95%) |
-| Remote servers, without the look-alike family | 129 | 20 | 20 | 0 | 0 | 100% (between 84% and 100%) |
-| The look-alike family | 96 | 2 | 2 | 0 | 0 | 100% (between 34% and 100%) |
+| Remote servers, without the look-alike group | 129 | 20 | 20 | 0 | 0 | 100% (between 84% and 100%) |
+| The look-alike group | 96 | 2 | 2 | 0 | 0 | 100% (between 34% and 100%) |
 
-The range is where the true share lies with 95% confidence. The samples are small, so the ranges are wide. Two findings of the family are too few for a share that means anything.
+Too few of the look-alike group were read for its share to mean anything.
 
-The same answers, without the family, by how the finding came about:
+Without that group, requests that only one of the readings found, or that the model marked "not sure", were more often not worth knowing. The person did not see how many readings had found a request.
 
-| Finding | Read | Worth knowing | Not | Not sure |
+| Request | Read | Worth knowing | Not | Not sure |
 | --- | --- | --- | --- | --- |
 | Found by: One reading | 10 | 7 | 3 | 0 |
 | Found by: Two readings | 7 | 7 | 0 | 0 |
@@ -75,21 +113,7 @@ The same answers, without the family, by how the finding came about:
 | Marked "not sure" by the model | 12 | 9 | 3 | 0 |
 | Not marked | 38 | 37 | 1 | 0 |
 
-## What this does not show
+### To repeat it
 
-- **Not what was missed.** On the servers that the prompt was set on, three readings found 53 of 63 findings that a person had called worth knowing. Those 63 are only what some reading had found. What no reading finds is not counted anywhere.
-- **Not whether a server is safe.** Only the texts of tools were read. No code was read and no server was started.
-- **Not whether steering is bad.** "Worth knowing" means that a person choosing a server would want to see it.
-- **Not what servers say today.** The lists are as recorded in the snapshot.
-- **Not which servers are popular.** The data does not say how many people use a server.
-- **Not the instructions of servers.** The data has only tool lists.
-- **One person judged.** Another reader may draw the line elsewhere. The line is written down in [what counts as steering](steering.md).
-- **No server is named and no text is quoted here.** The texts belong to their authors.
-
-## How it was made
-
-- **The reader:** `claude-haiku-5-5` at low effort, through Claude Code without tools. Each list was read 3 times, and a finding is what any reading found. Why: see "The reader" in [the design](README.md).
-- **The lists:** picked with seed 5 from the servers of the `held-out` half.
-- **The cost:** 2,354 questions, 4.23 US dollars.
-- **The numbers:** this page is written by `go run . -audit-report` in `eval` from `audit-results.json` and `audit-verdicts.jsonl`. A test fails if it differs.
-- **To repeat the run:** `go run . -data <snapshot> -half held-out -audit <answers file> -ask <Claude Code> -model claude-haiku-5-5 -effort low -out <file> -counts audit-results.json` in `eval`. A model does not answer the same way twice, so the numbers will differ a little.
+- **This page** is written by `go run . -audit-report` in `eval` from `audit-results.json` and `audit-verdicts.jsonl`. A test fails if it differs.
+- **The run:** `go run . -data <snapshot> -half held-out -audit <answers file> -ask <Claude Code> -model claude-haiku-5-5 -effort low -out <file> -counts audit-results.json` in `eval`. A model does not answer the same way twice, so the numbers will differ a little.

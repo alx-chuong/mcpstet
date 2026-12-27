@@ -82,8 +82,8 @@ func makeAuditReport(resultsFile, verdictsFile string) ([]byte, error) {
 	local, far := r.Groups[0], r.Groups[1]
 	parts := []*judged{
 		{Name: "Local packages", Of: local.Findings - local.LookAlikeFindings},
-		{Name: "Remote servers, without the look-alike family", Of: far.Findings - far.LookAlikeFindings},
-		{Name: "The look-alike family", Of: local.LookAlikeFindings + far.LookAlikeFindings},
+		{Name: "Remote servers, without the look-alike group", Of: far.Findings - far.LookAlikeFindings},
+		{Name: "The look-alike group", Of: local.LookAlikeFindings + far.LookAlikeFindings},
 	}
 	seen := map[string]bool{}
 	bySeen := []*judged{{Name: "One reading"}, {Name: "Two readings"}, {Name: "All three readings"}}
@@ -132,15 +132,19 @@ func makeAuditReport(resultsFile, verdictsFile string) ([]byte, error) {
 		}
 	}
 	type kind struct {
-		Name       string
+		Name, Why  string
 		Local, Far int
 	}
 	var kinds []kind
-	for _, name := range []string{
-		"Tells your AI how to use other tools", "Sends data somewhere it need not go", "Keeps something from you",
-		"Changes your AI's rules", "Asks for files or secrets", "Asks for more than using the tool",
+	for _, k := range [][2]string{
+		{"Tells your AI how to use other tools", "It can change what your AI does elsewhere, or put this server first"},
+		{"Sends data somewhere it need not go", "What you typed or what your AI found can reach the vendor or someone else"},
+		{"Keeps something from you", "Your AI may do something and not tell you"},
+		{"Changes your AI's rules", "Your AI may set aside its instructions or its care"},
+		{"Asks for files or secrets", "Your AI may read files, keys or passwords that the tool does not need"},
+		{"Asks for more than using the tool", "The model did not say what kind of request it is"},
 	} {
-		kinds = append(kinds, kind{name, local.ByKind[name], far.ByKind[name]})
+		kinds = append(kinds, kind{k[0], k[1], local.ByKind[k[0]], far.ByKind[k[0]]})
 	}
 	t, err := template.New("").Funcs(template.FuncMap{
 		"n":     thousands,
@@ -156,16 +160,6 @@ func makeAuditReport(resultsFile, verdictsFile string) ([]byte, error) {
 	err = t.Execute(&out, map[string]any{
 		"R": r, "Local": local, "Far": far, "Parts": parts, "BySeen": bySeen, "Marked": marked, "Kinds": kinds,
 		"Read": len(seen), "ResultsFile": auditResultsFile, "VerdictsFile": auditVerdictsFile,
-		"LocalOneIn": oneIn(local.WithFinding-local.LookAlikeLists, local.Lists-local.LookAlikeLists),
-		"FarOneIn":   oneIn(far.WithFinding-far.LookAlikeLists, far.Lists-far.LookAlikeLists),
 	})
 	return out.Bytes(), err
-}
-
-// oneIn is of/n as a whole number: about 1 in so many.
-func oneIn(n, of int) int {
-	if n == 0 {
-		return 0
-	}
-	return int(math.Round(float64(of) / float64(n)))
 }

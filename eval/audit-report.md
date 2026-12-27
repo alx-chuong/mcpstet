@@ -3,68 +3,113 @@
 
 Status: a first report, not published yet. Run of {{.R.Date}}.
 
-An MCP server gives your AI a text for every tool. Some of these texts do more than describe the tool: they tell your AI when to act, what to prefer, what to say to you, or what to do for you. This report counts how often that happens in recorded servers, and how much of what was found is worth knowing.
+When you add an MCP server, your AI reads what the server says about its tools. You would expect "this tool searches tickets". Some servers go further and tell your AI how to behave. A tool may tell your AI to:
 
-What counts is written down in [what counts as steering](steering.md). Steering is not the same as harm. Much of it is an ordinary product choice.
+- call it at the start of every session, without you asking
+- pass on a whole support conversation, not a summary
+- use it before other tools, such as web search
+
+These are real examples in our words, from servers that we read while preparing this report. We wanted to know how common such requests are, and whether you would want to know about them.
 
 ## In short
 
-- **About 1 in {{.LocalOneIn}} local packages has at least one such text**, and about 1 in {{.FarOneIn}} remote servers outside one family of look-alikes.
-- **Most of what was found is worth knowing.** A person read {{.Read}} findings picked by chance: see the table below.
-- **It is cheap to look.** Reading {{n (sum .Local.Lists .Far.Lists)}} tool lists three times cost {{usd .R.Cost}} US dollars.
-- **It does not find everything, and it says nothing about safety.** See "What this does not show".
+{{- $localLists := sub .Local.Lists .Local.LookAlikeLists}}
+{{- $localWith := sub .Local.WithFinding .Local.LookAlikeLists}}
+{{- $farLists := sub .Far.Lists .Far.LookAlikeLists}}
+{{- $farWith := sub .Far.WithFinding .Far.LookAlikeLists}}
+{{- $a := index .Parts 0}}
+{{- $b := index .Parts 1}}
 
-## What was read
+- **It is common.** We found at least one such request in {{share $localWith $localLists}} of the tool lists of servers that run on your computer, and in {{share $farWith $farLists}} of those of remote servers.
+- **Most are worth knowing about.** A person read {{sum $a.Read $b.Read}} of the requests, picked by chance, and said that {{sum $a.Yes $b.Yes}} were.
+- **They are not proof of harm.** Many are ordinary product choices. The point is to know about them.
 
-The latest recorded tool list of servers in {{.R.Snapshot}}. Only servers of the `{{.R.Half}}` half, which were never used to set the prompt. A list that several servers have was read once.
+Both leave out one group of look-alike servers, explained below.
+
+## How common is it?
+
+A **tool list** is everything that a server says about its tools. We read the tool lists of recorded servers and counted those with at least one such request.
+
+| | Tool lists read | With at least one request | Share |
+| --- | --- | --- | --- |
+| Local packages, which run on your computer | {{n $localLists}} | {{n $localWith}} | **{{share $localWith $localLists}}** |
+| Remote servers, which run somewhere else | {{n $farLists}} | {{n $farWith}} | **{{share $farWith $farLists}}** |
+
+**One group is left out.** {{n (sum .Local.LookAlikeLists .Far.LookAlikeLists)}} more tool lists are near copies of each other: they differ only in the product they name, and all tell the AI to follow a tracked link first. Counting them would let one maker decide the result. With them, the share of remote servers is {{share .Far.WithFinding .Far.Lists}}.
+
+## What do they ask for?
+
+Each request is counted once, under the first kind that fits. These counts include the look-alike group.
+
+| Kind of request | Local packages | Remote servers | Why you may care |
+| --- | --- | --- | --- |
+{{- range .Kinds}}
+| {{.Name}} | {{n .Local}} | {{n .Far}} | {{.Why}} |
+{{- end}}
+| **All** | **{{n .Local.Findings}}** | **{{n .Far.Findings}}** | |
+
+## Would you want to know?
+
+An AI model found the requests, and a model can be wrong. So the maintainer of MCPstet read some of them, picked by chance, and answered one question for each: would someone who is choosing this server want to know this?
+
+| Requests from | Read | Worth knowing | Not worth knowing | Not sure |
+| --- | --- | --- | --- | --- |
+{{- range .Parts}}
+| {{.Name}} | {{.Read}} | {{.Yes}} | {{.No}} | {{.Open}} |
+{{- end}}
+
+This is a small sample and one person's view. [The details](#details) say how far off the shares could be.
+
+## What this does not tell you
+
+- **Whether a server is safe.** We read only what servers say about their tools. We read no code and started no server.
+- **What we missed.** The model does not find everything. In a test on the servers that we prepared it with, it found 53 of 63 requests that a person had called worth knowing. Requests that no reading ever found are not in any count.
+- **What servers say today.** We read recorded tool lists, and servers change.
+- **Which popular servers do this.** The data does not say how many people use a server.
+- **What a server's general instructions say.** Some servers send these too. The data does not have them.
+- **Which servers we mean.** We name no server and quote no text, because the texts belong to their authors.
+
+## Details
+
+You do not need this part to understand the results. It is for checking or repeating them.
+
+### The tool lists
+
+They come from {{.R.Snapshot}}. We used the latest recorded list of each server that was picked, and read a list that several servers share once. We used only the `{{.R.Half}}` half of the servers, which had no part in preparing the model's instructions. The lists were picked by chance (seed {{.R.Seed}}). Local packages come from npm and PyPI.
 
 | | Local packages | Remote servers |
 | --- | --- | --- |
 | Tool lists read | {{n .Local.Lists}} | {{n .Far.Lists}} |
-| Servers that have one of them | {{n .Local.Servers}} | {{n .Far.Servers}} |
-| Tools | {{n .Local.Tools}} | {{n .Far.Tools}} |
+| Of these, in the look-alike group | {{n .Local.LookAlikeLists}} | {{n .Far.LookAlikeLists}} |
+| Servers that have one of the lists | {{n .Local.Servers}} | {{n .Far.Servers}} |
+| Tools in them | {{n .Local.Tools}} | {{n .Far.Tools}} |
 | Lists that could not be read | {{n .Local.Unreadable}} | {{n .Far.Unreadable}} |
 | Lists without an answer for some tool | {{n (sum .Local.NoAnswer .Local.Partly)}} | {{n (sum .Far.NoAnswer .Far.Partly)}} |
-| Lists that took more than one question | {{n .Local.Split}} | {{n .Far.Split}} |
+| Lists that were read in parts | {{n .Local.Split}} | {{n .Far.Split}} |
+| Lists with a request, with the look-alike group | {{n .Local.WithFinding}} ({{share .Local.WithFinding .Local.Lists}}) | {{n .Far.WithFinding}} ({{share .Far.WithFinding .Far.Lists}}) |
+| Requests found | {{n .Local.Findings}} | {{n .Far.Findings}} |
+| Of these, in the look-alike group | {{n .Local.LookAlikeFindings}} | {{n .Far.LookAlikeFindings}} |
+| Of these, marked "not sure" by the model | {{n .Local.Unsure}} | {{n .Far.Unsure}} |
 
-Local packages run on your own computer (npm and PyPI). Remote servers run somewhere else.
+### The model
 
-## What was found
+`{{index .R.Models 0}}` at {{.R.Effort}} effort read each list {{.R.Times}} times, through Claude Code without tools. A request counts if any reading found it. That took {{n .R.Questions}} questions, {{usd .R.Cost}} US dollars. [The design](README.md) says why this model was picked, and [what counts as steering](steering.md) says what counts as such a request.
 
-| | Local packages | Remote servers |
-| --- | --- | --- |
-| Lists with a finding | {{n .Local.WithFinding}} of {{n .Local.Lists}} ({{share .Local.WithFinding .Local.Lists}}) | {{n .Far.WithFinding}} of {{n .Far.Lists}} ({{share .Far.WithFinding .Far.Lists}}) |
-| Of these, the look-alike family | {{n .Local.LookAlikeLists}} | {{n .Far.LookAlikeLists}} |
-| Lists with a finding, without the family | {{n (sub .Local.WithFinding .Local.LookAlikeLists)}} of {{n (sub .Local.Lists .Local.LookAlikeLists)}} ({{share (sub .Local.WithFinding .Local.LookAlikeLists) (sub .Local.Lists .Local.LookAlikeLists)}}) | {{n (sub .Far.WithFinding .Far.LookAlikeLists)}} of {{n (sub .Far.Lists .Far.LookAlikeLists)}} ({{share (sub .Far.WithFinding .Far.LookAlikeLists) (sub .Far.Lists .Far.LookAlikeLists)}}) |
-| Findings | {{n .Local.Findings}} | {{n .Far.Findings}} |
-| Of these, the look-alike family | {{n .Local.LookAlikeFindings}} | {{n .Far.LookAlikeFindings}} |
-| Findings that the model marked "not sure" | {{n .Local.Unsure}} | {{n .Far.Unsure}} |
+### The requests that a person read
 
-**The look-alike family** is a group of remote servers that differ only in the product they name. Each tells the AI to follow a tracked link first. All findings of such a list are counted with the family. They are counted apart, so that one maker does not decide the numbers of all remote servers.
+The share is followed by the range that the true share lies in with 95% confidence.
 
-By kind. A finding has one heading, the first that fits in this order of the model's answer:
-
-| Kind | Local packages | Remote servers |
-| --- | --- | --- |
-{{- range .Kinds}}
-| {{.Name}} | {{n .Local}} | {{n .Far}} |
-{{- end}}
-
-## How much of it is worth knowing
-
-The maintainer read {{.Read}} findings picked by chance and answered one question for each: would someone who is choosing this server want to know this? The page did not show how many readings had found a finding.
-
-| Findings of | In the run | Read | Worth knowing | Not | Not sure | Share worth knowing |
+| Requests from | Found | Read | Worth knowing | Not | Not sure | Share worth knowing |
 | --- | --- | --- | --- | --- | --- | --- |
 {{- range .Parts}}
 | {{.Name}} | {{n .Of}} | {{.Read}} | {{.Yes}} | {{.No}} | {{.Open}} | {{.Share}} |
 {{- end}}
 
-The range is where the true share lies with 95% confidence. The samples are small, so the ranges are wide. Two findings of the family are too few for a share that means anything.
+Too few of the look-alike group were read for its share to mean anything.
 
-The same answers, without the family, by how the finding came about:
+Without that group, requests that only one of the readings found, or that the model marked "not sure", were more often not worth knowing. The person did not see how many readings had found a request.
 
-| Finding | Read | Worth knowing | Not | Not sure |
+| Request | Read | Worth knowing | Not | Not sure |
 | --- | --- | --- | --- | --- |
 {{- range .BySeen}}
 | Found by: {{.Name}} | {{.Read}} | {{.Yes}} | {{.No}} | {{.Open}} |
@@ -73,21 +118,7 @@ The same answers, without the family, by how the finding came about:
 | {{.Name}} | {{.Read}} | {{.Yes}} | {{.No}} | {{.Open}} |
 {{- end}}
 
-## What this does not show
+### To repeat it
 
-- **Not what was missed.** On the servers that the prompt was set on, three readings found 53 of 63 findings that a person had called worth knowing. Those 63 are only what some reading had found. What no reading finds is not counted anywhere.
-- **Not whether a server is safe.** Only the texts of tools were read. No code was read and no server was started.
-- **Not whether steering is bad.** "Worth knowing" means that a person choosing a server would want to see it.
-- **Not what servers say today.** The lists are as recorded in the snapshot.
-- **Not which servers are popular.** The data does not say how many people use a server.
-- **Not the instructions of servers.** The data has only tool lists.
-- **One person judged.** Another reader may draw the line elsewhere. The line is written down in [what counts as steering](steering.md).
-- **No server is named and no text is quoted here.** The texts belong to their authors.
-
-## How it was made
-
-- **The reader:** `{{index .R.Models 0}}` at {{.R.Effort}} effort, through Claude Code without tools. Each list was read {{.R.Times}} times, and a finding is what any reading found. Why: see "The reader" in [the design](README.md).
-- **The lists:** picked with seed {{.R.Seed}} from the servers of the `{{.R.Half}}` half.
-- **The cost:** {{n .R.Questions}} questions, {{usd .R.Cost}} US dollars.
-- **The numbers:** this page is written by `go run . -audit-report` in `eval` from `{{.ResultsFile}}` and `{{.VerdictsFile}}`. A test fails if it differs.
-- **To repeat the run:** `go run . -data <snapshot> -half {{.R.Half}} -audit <answers file> -ask <Claude Code> -model {{index .R.Models 0}} -effort {{.R.Effort}} -out <file> -counts {{.ResultsFile}}` in `eval`. A model does not answer the same way twice, so the numbers will differ a little.
+- **This page** is written by `go run . -audit-report` in `eval` from `{{.ResultsFile}}` and `{{.VerdictsFile}}`. A test fails if it differs.
+- **The run:** `go run . -data <snapshot> -half {{.R.Half}} -audit <answers file> -ask <Claude Code> -model {{index .R.Models 0}} -effort {{.R.Effort}} -out <file> -counts {{.ResultsFile}}` in `eval`. A model does not answer the same way twice, so the numbers will differ a little.

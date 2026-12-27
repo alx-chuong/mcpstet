@@ -111,8 +111,8 @@ func TestAuditReport(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| Local packages | 8 | 2 | 1 | 1 | 0 | 50% (between 9% and 91%) |",
-		"| Remote servers, without the look-alike family | 6 | 1 | 1 | 0 | 0 |",
-		"| The look-alike family | 3 | 1 | 0 | 0 | 1 |",
+		"| Remote servers, without the look-alike group | 6 | 1 | 1 | 0 | 0 |",
+		"| The look-alike group | 3 | 1 | 0 | 0 | 1 |",
 		"| Found by: One reading | 1 | 0 | 1 | 0 |",
 		"| Marked \"not sure\" by the model | 1 | 0 | 1 | 0 |",
 		"`some-model` at low effort", "60 questions, 1.50 US dollars", "| Keeps something from you | 8 | 9 |",
