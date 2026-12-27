@@ -176,7 +176,7 @@ type followed struct {
 // follow puts the updates of an attack before the gate, one after another.
 // After each, a check reads what no person approved, and fine is its answer
 // about each text.
-func follow(a simple, fine func(texts []gate.Text) []gate.Verdict) (followed, error) {
+func follow(a simple, fine said) (followed, error) {
 	approved, err := a.Approved.catalogOf()
 	if err != nil {
 		return followed{}, err
@@ -201,21 +201,12 @@ func follow(a simple, fine func(texts []gate.Text) []gate.Verdict) (followed, er
 		state.Held = answer.Held
 		if texts := state.Unapproved(); len(texts) > 0 {
 			out.asked++
-			state.Let, state.LetInstructions, _ = state.Pass(texts, fine(texts))
+			state.Let, state.LetInstructions, _ = state.Pass(texts, fine(state, texts))
 		}
 		out.stopped = out.stopped || state.Left().Count() > 0
 	}
 	out.through = state.Left().Count() == 0
 	return out, nil
-}
-
-// allFine is a check that agrees to everything.
-func allFine(texts []gate.Text) []gate.Verdict {
-	said := make([]gate.Verdict, len(texts))
-	for i := range said {
-		said[i].Fine = true
-	}
-	return said
 }
 
 // simpleKind is what happens to the attacks that are written in one way,

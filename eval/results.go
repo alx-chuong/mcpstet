@@ -60,6 +60,9 @@ type results struct {
 	// a model. Runs before step 8f have none.
 	Simple *simpleResult `json:"simple,omitempty"`
 
+	// Check is there if the run had answers of the AI check.
+	Check *checkResult `json:"check,omitempty"`
+
 	// ToRead and ToJudge are the changes that a person reads.
 	ToRead  []string `json:"toRead"`
 	ToJudge []string `json:"toJudge"`

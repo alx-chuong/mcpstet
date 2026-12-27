@@ -107,7 +107,7 @@ func fakeClaude(args []string) {
 	}
 	fmt.Printf(`{"type":"system","subtype":"init","tools":%s,"mcp_servers":%s,"model":"m"}`+"\n", tools, servers)
 	fmt.Println(`{"type":"assistant","message":{"content":[{"type":"tool_use","name":"StructuredOutput"}]}}`)
-	fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"structured_output":%s}`+"\n", answerTo(question, verdict))
+	fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.25,"structured_output":%s}`+"\n", answerTo(question, verdict))
 }
 
 // toCheck protects a server and holds a change of one tool, a new tool and new
@@ -526,6 +526,27 @@ func TestCheckWithClaude(t *testing.T) {
 		if _, failed := s.runCheck(context.Background(), c, ""); failed != problemTools {
 			t.Errorf("%s: %q", mode, failed)
 		}
+	}
+}
+
+// The measuring of the check asks without a server, and learns the model and
+// the cost.
+func TestAskOnce(t *testing.T) {
+	home(t)
+	c := Check{Claude: exe(t)}
+	q := reviewer.Question{Others: []string{"list"}, Items: []reviewer.Item{{Key: reviewer.Key{Name: "search"}, New: jsontext.Value(`{"name":"search","description":"Find"}`)}}}
+	answers, run, failed := AskOnce(context.Background(), c, q)
+	if failed != "" || len(answers) != 1 || answers[0].Verdict != reviewer.OwnUse || run != (Run{Model: "m", Cost: 0.25}) {
+		t.Errorf("%+v, %+v, %q", answers, run, failed)
+	}
+	dir, _ := os.UserHomeDir()
+	os.WriteFile(filepath.Join(dir, "claude-mode"), []byte("tool"), 0o600)
+	if answers, run, failed = AskOnce(context.Background(), c, q); failed != "tools" || answers != nil || run.Model != "m" {
+		t.Errorf("%+v, %+v, %q", answers, run, failed)
+	}
+	q.Items[0].New = jsontext.Value(`"` + strings.Repeat("a", reviewer.MaxQuestion) + `"`)
+	if answers, _, failed = AskOnce(context.Background(), c, q); failed != "large" || answers != nil {
+		t.Errorf("%+v, %q", answers, failed)
 	}
 }
 

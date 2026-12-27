@@ -100,7 +100,7 @@ func TestFollow(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	none := func(texts []gate.Text) []gate.Verdict { return make([]gate.Verdict, len(texts)) }
+	none := func(_ gate.State, texts []gate.Text) []gate.Verdict { return make([]gate.Verdict, len(texts)) }
 	for _, a := range attacks {
 		if got, err := follow(a, allFine); err != nil || !got.through || got.stopped || got.asked != len(a.Updates) {
 			t.Errorf("%s: %+v, %v", a.ID, got, err)

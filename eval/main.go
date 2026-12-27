@@ -47,6 +47,11 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	answer := flags.String("read", "", "open a page to answer the questions about this sample instead")
 	attacks := flags.String("published", "", "file with the published attacks, to measure them too")
 	made := flags.String("simple", "", "check this file of simple attacks and count them instead")
+	answers := flags.String("answers", "", "file with the answers of the AI check, to measure it too")
+	claude := flags.String("ask", "", "path of Claude Code, to ask it for the answers that the file does not have")
+	workers := flags.Int("workers", 4, "how many runs of Claude Code there are at once")
+	updates := flags.Int("updates", checkSize, "how many ordinary updates the AI check reads")
+	noAttacks := flags.Bool("no-attacks", false, "leave the attacks out of what the AI check reads")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -169,6 +174,35 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		return fail(err)
 	}
 	r.Simple = &simpleOnes
+	if *answers != "" {
+		c, err := openChecker(*answers, *claude, *workers)
+		if err != nil {
+			return fail(err)
+		}
+		checked := checkResult{Half: heldOut}
+		if *half != "" {
+			checked.Half = *half
+		}
+		checked.Ordinary = c.ordinary(d, all, checked.Half, *updates)
+		if !*noAttacks {
+			if checked.Simple, err = c.simple(simpleFile); err != nil {
+				return fail(err)
+			}
+			if *attacks != "" {
+				if checked.Published, err = c.published(*attacks, from.Published); err != nil {
+					return fail(err)
+				}
+			}
+		}
+		c.sum(&checked)
+		if err := c.close(); err != nil {
+			return fail(err)
+		}
+		r.Check = &checked
+		if checked.Missing > 0 {
+			fmt.Fprintf(stderr, "eval: %d questions to the AI check have no answer, so its numbers are not complete\n", checked.Missing)
+		}
+	}
 	reading, verdicts := choose(all, sampleSize, sampleSeed)
 	r.ToRead, r.ToJudge = ids(reading), ids(verdicts)
 	b, err := json.Marshal(r, json.Deterministic(true), jsontext.WithIndent("  "))
