@@ -21,6 +21,9 @@ import (
 const (
 	// Dir is the baseline folder inside the project folder.
 	Dir = ".mcpstet"
+	// AuditDir holds what mcpstet audit saves. It is apart from the
+	// baselines, because nobody approved what is in it.
+	AuditDir = Dir + "/audits"
 	// MaxBytes limits one baseline file.
 	MaxBytes = 64 << 20
 
@@ -186,6 +189,8 @@ func decode(server string, data []byte) (*catalog.Catalog, error) {
 // outside that folder, even through links.
 type Store struct {
 	root *os.Root
+	// folder is Dir or AuditDir.
+	folder string
 
 	// Test hooks.
 	write        func(*os.File, []byte) error
@@ -193,12 +198,18 @@ type Store struct {
 }
 
 // Open opens the project folder that holds, or will hold, .mcpstet.
-func Open(project string) (*Store, error) {
+func Open(project string) (*Store, error) { return openFolder(project, Dir) }
+
+// OpenAudits opens the project folder for the files in AuditDir. They are
+// written and replaced as carefully as baselines.
+func OpenAudits(project string) (*Store, error) { return openFolder(project, AuditDir) }
+
+func openFolder(project, folder string) (*Store, error) {
 	root, err := os.OpenRoot(project)
 	if err != nil {
 		return nil, err
 	}
-	return &Store{root: root, write: writeAndSync, beforeCommit: func() {}}, nil
+	return &Store{root: root, folder: folder, write: writeAndSync, beforeCommit: func() {}}, nil
 }
 
 // Close releases the project folder.
@@ -207,12 +218,22 @@ func (s *Store) Close() error { return s.root.Close() }
 // Path returns where a baseline lives, relative to the project folder.
 func Path(server string) string { return Dir + "/" + server + ".json" }
 
+func (s *Store) path(server string) string { return s.folder + "/" + server + ".json" }
+
+// folders are the folder of the store and those above it in the project.
+func (s *Store) folders() []string {
+	if s.folder == Dir {
+		return []string{Dir}
+	}
+	return []string{Dir, s.folder}
+}
+
 // Read returns the raw contents of a baseline. A missing one is fs.ErrNotExist.
 func (s *Store) Read(server string) ([]byte, error) {
 	if err := s.checkDir(); err != nil {
 		return nil, err
 	}
-	path := Path(server)
+	path := s.path(server)
 	info, err := s.root.Lstat(path)
 	if err != nil {
 		return nil, err
@@ -238,13 +259,15 @@ func (s *Store) Read(server string) ([]byte, error) {
 // Create writes a first baseline. It never replaces one: an existing file is
 // fs.ErrExist.
 func (s *Store) Create(server string, data []byte) error {
-	if err := s.root.Mkdir(Dir, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
-		return err
+	for _, folder := range s.folders() {
+		if err := s.root.Mkdir(folder, 0o755); err != nil && !errors.Is(err, fs.ErrExist) {
+			return err
+		}
 	}
 	if err := s.checkDir(); err != nil {
 		return err
 	}
-	return s.writeNew(Path(server), data)
+	return s.writeNew(s.path(server), data)
 }
 
 // Replace swaps a reviewed baseline for a new one. It returns ErrChanged if the
@@ -253,7 +276,7 @@ func (s *Store) Replace(server string, reviewed, data []byte) error {
 	if err := s.checkDir(); err != nil {
 		return err
 	}
-	path := Path(server)
+	path := s.path(server)
 	temporary := path + "." + rand.Text() + ".tmp"
 	if err := s.writeNew(temporary, data); err != nil {
 		return err
@@ -292,12 +315,14 @@ func (s *Store) writeNew(path string, data []byte) error {
 // checkDir requires a plain folder. Lstat does not report a Windows junction as
 // a symlink, but it does not report it as a folder either.
 func (s *Store) checkDir() error {
-	info, err := s.root.Lstat(Dir)
-	if err != nil {
-		return err
-	}
-	if !info.IsDir() {
-		return fmt.Errorf("%s is a link or not a folder", Dir)
+	for _, folder := range s.folders() {
+		info, err := s.root.Lstat(folder)
+		if err != nil {
+			return err
+		}
+		if !info.IsDir() {
+			return fmt.Errorf("%s is a link or not a folder", folder)
+		}
 	}
 	return nil
 }

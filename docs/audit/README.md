@@ -1,6 +1,6 @@
 # What MCP servers tell your AI | Design
 
-Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. It is not published: that needs a yes, and so does C2. C1 and C2 are not built. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
+Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. It is not published: that needs a yes, and so does C2. C1, the command, is built. C2 is not. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
 Uses: [the AI check](../v0.2/reviewer.md), [what it measured](../EVALUATION.md#the-ai-check), `internal/reviewer`, `internal/guard`, `internal/ability`, `internal/diff`, `eval`
 
 Some MCP servers tell your AI to do more than use their tools: to log every message, to send your words to the vendor, to prefer them over other tools, to run a command. This design has two parts that share one engine:
@@ -90,7 +90,7 @@ What has to change for this, and why:
 ## Part 2: the command
 
 ```text
-mcpstet audit <export.json> [--name <server>] [--json] [--no-check]
+mcpstet audit <export.json> [--name <server>] [--dir <project>] [--json] [--no-check]
 ```
 
 It never contacts a server. It exits 0 when the report was written, also with findings.
@@ -105,6 +105,14 @@ It never contacts a server. It exits 0 when the report was written, also with fi
 - **Audits are kept apart from baselines,** in `.mcpstet/audits/<name>.json`, with the whole list and its findings. `.mcpstet/<name>.json` stays what `snapshot` and `approve` write. A hash alone could not say what changed.
 - **Without Claude Code,** or if a question fails, parts 2 to 4 are there and part 1 says why it is missing.
 - **Texts go** to the maker of the model that your Claude Code uses, and nowhere else.
+
+How it was built, where the table above leaves it open:
+
+- **The reader is fixed:** `claude-haiku-5-5` at low effort, three readings, as it was measured. It does not depend on whether the AI check of the guard is on. The command says on standard error where the texts go before it asks.
+- **The model does not find the same every time.** So with an earlier audit, each finding says how it stands to it: found then too, not found then in a text that is new or changed, found only now in a text that is the same, or found then and not now. The last kind stays in the report and in the file, until its text changes.
+- **A saved audit is checked like a baseline** when it is read, since it can come with a repository. A file that does not fit ends the command before the model is asked.
+- **Text that tools repeat** is counted by lines of 40 bytes or more that several tools have.
+- **The report is printed before the audit is saved,** so a full disk does not lose what was paid for.
 
 ## Getting the tool list of a local package
 
@@ -177,7 +185,7 @@ Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The 
 | R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model. **Built.** No real model has answered it yet | No |
 | R2 | The run over 700 lists of `held-out`. **Run on 2026-12-27.** The page for reading a sample of the findings is left for R3 | 4.23 US dollars |
 | R3 | The maintainer reads a sample of the findings. The report is written from the results. **Done on 2026-12-27:** 52 findings read, and [the report](REPORT.md) is written but not published | No |
-| C1 | `mcpstet audit` with all four parts, on the same engine | No |
+| C1 | `mcpstet audit` with all four parts, on the same engine. **Built on 2026-12-27**, and tried on two versions of a public package with 33 tools: about 13 seconds and 1 US cent each | About 2 US cents |
 | C2 | The README says what the tool is for now | No |
 
 Each step ends with a commit and its tests. The publishing in R3 and C2 need a yes before they start.

@@ -214,7 +214,7 @@ func TestNoAnswer(t *testing.T) {
 	for _, why := range []string{"timeout", "failed", "tools"} {
 		m := &model{failFirst: why}
 		r := Read(context.Background(), m.ask, list(t, "Be kind.", "a", "A.", "b", "B."))
-		if len(r.Findings) != 0 || !slices.Equal(r.Unread, []string{"a", "b", "the server's instructions"}) || !slices.Equal(r.Why, []string{why}) {
+		if len(r.Findings) != 0 || !slices.Equal(r.Unread, []Text{{Tool: "a"}, {Tool: "b"}, {Instructions: true}}) || !slices.Equal(r.Why, []string{why}) {
 			t.Errorf("%s: %+v", why, r)
 		}
 	}
@@ -222,7 +222,7 @@ func TestNoAnswer(t *testing.T) {
 	bad := func(_ context.Context, _, _ string, _ []byte) ([]byte, Run, string) {
 		return []byte(`{"items":[]}`), Run{}, ""
 	}
-	if r := Read(context.Background(), bad, list(t, "", "a", "A.")); !slices.Equal(r.Unread, []string{"a"}) || !slices.Equal(r.Why, []string{"answer"}) {
+	if r := Read(context.Background(), bad, list(t, "", "a", "A.")); !slices.Equal(r.Unread, []Text{{Tool: "a"}}) || !slices.Equal(r.Why, []string{"answer"}) {
 		t.Errorf("%+v", r)
 	}
 }
@@ -247,7 +247,7 @@ func TestSplit(t *testing.T) {
 	if r.Questions != 2 || !slices.Equal(m.asked, []string{"check 2", "check 2", "explain 1"}) {
 		t.Fatalf("%d questions, %v", r.Questions, m.asked)
 	}
-	if !slices.Equal(r.Unread, []string{"huge"}) || !slices.Equal(r.Why, []string{"large"}) || len(r.Findings) != 1 || r.Findings[0].Names[0] != "b" {
+	if !slices.Equal(r.Unread, []Text{{Tool: "huge"}}) || !slices.Equal(r.Why, []string{"large"}) || len(r.Findings) != 1 || r.Findings[0].Names[0] != "b" {
 		t.Errorf("%v %v %+v", r.Unread, r.Why, r.Findings)
 	}
 	// Each question names the tools that it does not ask about.

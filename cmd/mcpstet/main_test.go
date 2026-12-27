@@ -302,7 +302,7 @@ func TestArguments(t *testing.T) {
 		"--json --name a --dir d -- x.json",
 	} {
 		in, err := parse("verify", strings.Fields(args))
-		if want := (input{"x.json", "a", "d", true, false}); err != nil || in != want {
+		if want := (input{file: "x.json", server: "a", dir: "d", json: true}); err != nil || in != want {
 			t.Errorf("%q: got %+v, %v", args, in, err)
 		}
 	}
@@ -464,7 +464,11 @@ func TestErrorMessages(t *testing.T) {
 		want string
 	}{
 		{[]string{"verify", "x.json", "--name", "a", "--josn"}, "unknown option --josn; did you mean --json?"},
-		{[]string{"snapshot", "x.json", "--name", "a", "--json"}, "--json works only with verify, diff and guard status"},
+		{[]string{"snapshot", "x.json", "--name", "a", "--json"}, "--json works only with verify, diff, audit and guard status"},
+		{[]string{"audit"}, "audit needs an export file: mcpstet audit <export.json>"},
+		{[]string{"audit", "x.json", "--dir", "y"}, "--dir needs --name with audit: they say where the audit is saved"},
+		{[]string{"audit", "x.json", "--no-chekc"}, "unknown option --no-chekc; did you mean --no-check?"},
+		{[]string{"audit", "x.json", "--name", "Tickets"}, "try --name tickets"},
 		{[]string{"approve", "x.json", "--name", "a", "--yes"}, "--yes does not exist: approve always asks a person to confirm"},
 		{[]string{"verify", "x.json", "--name", "a", "--frob"}, "unknown option --frob; run mcpstet --help"},
 		{[]string{"verify", "x.json", "--name"}, "--name needs a value"},

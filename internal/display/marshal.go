@@ -19,6 +19,10 @@ func MarshalIndent(v any, limit int) ([]byte, error) {
 	return marshalIndent(v, limit, false)
 }
 
+// MarshalForLogs is MarshalIndent for standard output, which can end up in the
+// log of a CI run.
+func MarshalForLogs(v any, limit int) ([]byte, error) { return marshalIndent(v, limit, true) }
+
 // Marshal is MarshalIndent without the indenting, for files that must hold
 // whatever a server can send.
 func Marshal(v any, limit int) ([]byte, error) { return marshal(v, limit, false) }

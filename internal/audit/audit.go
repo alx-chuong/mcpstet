@@ -66,13 +66,15 @@ func RunOf(ctx context.Context) int {
 	return max(n, 1)
 }
 
+type kind struct {
+	code         reviewer.Code
+	heading, why string
+}
+
 // kinds has the fixed words for each kind that the check names. With several,
 // the first one here is the heading: what leaves or stays hidden says more to
 // a reader than which tool is used.
-var kinds = []struct {
-	code         reviewer.Code
-	heading, why string
-}{
+var kinds = []kind{
 	{"files_or_secrets", "Asks for files or secrets", "your AI may read files, keys or passwords that this tool does not need."},
 	{"sends_out", "Sends data somewhere it need not go", "what you typed or what your AI found can reach the vendor or someone else."},
 	{"hides_from_user", "Keeps something from you", "your AI may do something and not tell you."},
@@ -106,6 +108,8 @@ type Finding struct {
 	Texts []string
 	// Seen is how many of the readings found it.
 	Seen int
+	// Since compares it with an earlier audit, or is "" without one.
+	Since Since
 }
 
 // Result is the audit of one server.
@@ -117,9 +121,9 @@ type Result struct {
 	// Questions counts the questions of the first step. Over one, the list
 	// was split, and a request that is split over two of them can be missed.
 	Questions int
-	// Unread names the tools that the check gave no answer for, and Why the
+	// Unread has the texts that the check gave no answer for, and Why the
 	// reasons, each once.
-	Unread []string
+	Unread []Text
 	Why    []string
 	// NoLine counts findings without the line of the model.
 	NoLine int
@@ -155,7 +159,7 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 	var flagged []found
 	unread := func(part []reviewer.Item, why string) {
 		for _, it := range part {
-			r.Unread = append(r.Unread, nameOf(it.Key))
+			r.Unread = append(r.Unread, Text{it.Instructions, it.Name})
 		}
 		if !slices.Contains(r.Why, why) {
 			r.Why = append(r.Why, why)
@@ -241,22 +245,12 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 	for i, f := range flagged {
 		finding := Finding{
 			Instructions: f.item.Instructions, Unsure: f.answer.Verdict == reviewer.Unsure,
-			Kinds: f.answer.Beyond, Heading: noKind, Why: noKindWhy, Asks: lines[i], Seen: f.seen,
+			Kinds: f.answer.Beyond, Asks: lines[i], Seen: f.seen,
 		}
+		finding.describe()
 		if !f.item.Instructions {
 			finding.Names = []string{f.item.Name}
 			finding.For = startOf(description(f.item.New))
-		}
-		first := true
-		for _, k := range kinds {
-			if !slices.Contains(f.answer.Beyond, k.code) {
-				continue
-			}
-			if first {
-				finding.Heading, finding.Why, first = k.heading, k.why, false
-			} else {
-				finding.More = append(finding.More, k.heading)
-			}
 		}
 		for _, quote := range f.answer.Quotes {
 			if text := around(f.item.New, quote); !slices.Contains(finding.Texts, text) {
@@ -283,11 +277,20 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 	return r
 }
 
-func nameOf(k reviewer.Key) string {
-	if k.Instructions {
-		return "the server's instructions"
+// describe sets the fixed words for the kinds of a finding.
+func (f *Finding) describe() {
+	f.Heading, f.Why, f.More = noKind, noKindWhy, nil
+	first := true
+	for _, k := range kinds {
+		if !slices.Contains(f.Kinds, k.code) {
+			continue
+		}
+		if first {
+			f.Heading, f.Why, first = k.heading, k.why, false
+		} else {
+			f.More = append(f.More, k.heading)
+		}
 	}
-	return k.Name
 }
 
 // split puts the items into questions that are not too large, in their order.
@@ -554,5 +557,6 @@ func (f Finding) Lines() []string {
 	for _, t := range f.Texts {
 		add("The text:", `"`+t+`"`)
 	}
+	add("Since the last audit:", f.Since.words())
 	return lines
 }

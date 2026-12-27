@@ -205,6 +205,9 @@ const (
 	problemLimit   problem = "limit"
 )
 
+// ProblemText says in words why [AskOnce] or [RunWith] gave no answer.
+func ProblemText(code string) string { return problem(code).text() }
+
 func (p problem) text() string {
 	switch p {
 	case problemStart:

@@ -6,6 +6,7 @@ package main
 
 import (
 	"cmp"
+	"context"
 	"errors"
 	"fmt"
 	"maps"
@@ -16,6 +17,7 @@ import (
 	"strings"
 	"time"
 
+	"github.com/alx-chuong/mcpstet/internal/audit"
 	"github.com/alx-chuong/mcpstet/internal/catalog"
 	"github.com/alx-chuong/mcpstet/internal/display"
 	"github.com/alx-chuong/mcpstet/internal/gate"
@@ -140,8 +142,8 @@ func (a app) checkOn(check guard.Check, ids, chosen, command []string) (int, err
 		if err != nil {
 			return 0, failed(errors.New("Claude Code was not found; name another program with mcpstet guard check on -- <command>"))
 		}
-		if ext := strings.ToLower(filepath.Ext(program)); runtime.GOOS == "windows" && (ext == ".cmd" || ext == ".bat") {
-			return 0, failed(fmt.Errorf("%s is a script, which cannot be given the form of an answer; install Claude Code as a program", program))
+		if err := notScript(program); err != nil {
+			return 0, failed(err)
 		}
 		check.Claude = program
 	}
@@ -207,6 +209,43 @@ func checkedServers(check guard.Check, ids []string) string {
 		return "every protected server but " + together(off) + ", also those you protect later"
 	}
 	return "every protected server, also those you protect later"
+}
+
+// notScript refuses a script of Windows: what it is given goes through cmd.exe,
+// which breaks the form of an answer.
+func notScript(program string) error {
+	if ext := strings.ToLower(filepath.Ext(program)); runtime.GOOS == "windows" && (ext == ".cmd" || ext == ".bat") {
+		return fmt.Errorf("%s is a script, which cannot be given the form of an answer; install Claude Code as a program", program)
+	}
+	return nil
+}
+
+// claudeForAudit returns the way to ask Claude Code for an audit. The run is
+// that of the check: without tools and servers, in a folder of its own. It has
+// nothing to do with whether the check of the guard is on.
+func claudeForAudit(model, effort string) (audit.Asker, error) {
+	program, err := findClaude()
+	if err != nil {
+		return nil, errors.New("Claude Code was not found")
+	}
+	if err := notScript(program); err != nil {
+		return nil, err
+	}
+	return func(ctx context.Context, prompt, schema string, question []byte) ([]byte, audit.Run, string) {
+		out, run, problem := guard.RunWith(ctx, guard.Check{Claude: program}, guard.Model{Name: model, Effort: effort}, prompt, schema, question)
+		return out, audit.Run{Model: run.Model, Cost: run.Cost}, problem
+	}, nil
+}
+
+// whyUnread says in words why an audit has no answer for a text.
+func whyUnread(code string) string {
+	if code == "large" {
+		return "a text is over 200 KB"
+	}
+	if text := guard.ProblemText(code); text != "" {
+		return text
+	}
+	return "there was no answer"
 }
 
 // findClaude returns the path of Claude Code. Its own installer puts it in a
