@@ -128,6 +128,16 @@ To save an export, the server has to be started, which runs its code. For someon
 - A page in the browser, and failing a build on findings.
 - Any change to the guard or to its fixed rules.
 
+## Logged for later
+
+**Can a cheap model use the tools?** The maintainer's idea of 2026-12-27, put off until the report is done. If a small and cheap model picks the right tool of a server and fills it in rightly almost every time, the server is worth more, because nobody needs a costly model to use it. A builder could act on a number like "the small model gets this tool right 71 times of 100, and mixes up these three tools".
+
+- **It needs no opinion.** A program can say whether the right tool was called and whether the inputs fit the schema.
+- **It also shows steering as a fact:** give the model a task that has nothing to do with a tool that pushes itself, and see whether it is called anyway.
+- **A first try, a few US dollars and a script that is thrown away:** about 10 servers of the `tuning` half, some with findings, 3 plain tasks for each with the tool that should be called, a stand-in server that serves the recorded list and records the calls, and a small and a large model.
+- **Not shown yet:** that the two models differ much between servers. Without that there is nothing to offer.
+- This is for people who build servers, the audience that comes later.
+
 ## Steps
 
 | Step | Builds | Costs money |

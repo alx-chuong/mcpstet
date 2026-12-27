@@ -576,6 +576,17 @@ func TestRunOnce(t *testing.T) {
 	if args := strings.Join(ran[0].Args, " "); !strings.Contains(args, "--safe-mode --tools  --strict-mcp-config --disallowedTools mcp__*") || !slices.Contains(ran[0].Env, "CLAUDE_CODE_DISABLE_ATTACHMENTS") {
 		t.Errorf("%s, %v", args, ran[0].Env)
 	}
+	// Without a model named, Claude Code picks it. With one, it is told.
+	if args := strings.Join(ran[0].Args, " "); strings.Contains(args, "--model") || strings.Contains(args, "--effort") {
+		t.Error(args)
+	}
+	if _, _, failed = RunWith(context.Background(), c, Model{Name: "a-small-model", Effort: "medium"}, "Say it.", `{"type":"object"}`, []byte(`{}`)); failed != "" {
+		t.Fatal(failed)
+	}
+	ran = runs(t, filepath.Join(dir, "claude-runs"))
+	if args := strings.Join(ran[len(ran)-1].Args, " "); !strings.HasSuffix(args, "--no-session-persistence --model a-small-model --effort medium") {
+		t.Error(args)
+	}
 	// A run with a tool gives no answer here either.
 	os.WriteFile(filepath.Join(dir, "claude-mode"), []byte("tool"), 0o600)
 	if out, _, failed = RunOnce(context.Background(), c, reviewer.Prompt, reviewer.Schema, []byte(`{"items":[]}`)); failed != "tools" || out != nil {
