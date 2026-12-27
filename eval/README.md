@@ -62,6 +62,12 @@ go run . -data <folder> -sample 100 -out sample    # changes for reading by hand
 | `-try <n>` | Writes n changes of the `tuning` half, for trying the page of a review with `-read`. The answers are not published |
 | `-published <file>` | Also measures the published attacks, from the `texts.jsonl.gz` above |
 | `-simple <file>` | Checks a file of made-up attacks in the [format](simple-format.md) and counts them, without a model and without printing a text |
+| `-answers <file>` | Also measures the AI check, with the answers of this file. The file holds verdicts, the model, the cost and the time, and no text of a tool |
+| `-ask <path of Claude Code>` | Asks Claude Code for the answers that the file does not have, and adds them. This costs money, and it sends the texts of the tools to the maker of the model |
+| `-updates 300`, `-remote-updates 100` | How many ordinary updates of local packages and of remote servers the AI check reads |
+| `-workers 4` | How many runs of Claude Code there are at once |
+| `-no-attacks` | Leaves the attacks out of what the AI check reads |
+| `-notes <file>` | Keeps every asked question with its whole answer, for setting the prompt on `tuning`. It holds texts of tools, so keep it out of the repository |
 | `-only <labels>` | Writes the changes with these `labelId`s, separated by commas, for reading |
 
 A full run takes about 4 minutes on 16 cores and `-half tuning` about 1.5. It exits 0, or 1 if over 1% of the data was skipped, 2 for wrong arguments and 3 if something failed.
@@ -116,6 +122,9 @@ Before the answers exist, the page says that this part is not done. After that, 
 - **Updates in 30 days** are all changes of a group, divided by its servers that have a recorded list and by `days`, the days between the first and the last change, times 30 and times 5 servers. This assumes that every server was watched on all those days.
 - **Published attacks** (`published`) are all 485 of the set. Each one is put before the gate as a new tool of a server that has no other tool. The kinds are those that the set names in `paradigm`. The counts mean the same as for the planted attacks, and `withACheckThatAgrees` the same as under **Asked**. No model is asked for this.
 - **Simple attacks** (`simple`) are the made-up ones of `simple.jsonl`, counted by how they are written. `stoppedByAFixedRule` counts those for which something waits for a person even if a check calls every text fine. `calmWithoutTheirWords` counts those for which a review of all updates at once finds nothing unusual while its summary does not show their words. No model is asked for this.
+- **The AI check** (`check`) is asked as the guard asks it: the same prompt, the same form of an answer and the same run of Claude Code without tools. An answer counts for exactly one prompt and one question. A run that could not start or that failed is not kept, and the results cannot be published while a question has no answer. An answer that is not valid, one that came too late and a question over 200 KB let nothing through.
+- **Ordinary updates** (`check.ordinaryUpdates`) are the latest update of servers of the `held-out` half, picked with seed 3: 300 local packages and 100 remote servers. `asked` counts those in which something is left for a person after the check, and `frozen` those of them in which a fixed rule froze something.
+- **Attacks before the check** (`check.published`, `check.simple`): what a fixed rule stops is not put before the check. `letThrough` counts those whose whole text the AI gets without a person. A simple attack with several updates is followed as the guard would: what the check lets through counts as approved for the next update.
 - **Percentages** are rounded down, and shares of blocked or skipped changes and of changes that ask a person up, so that a missed target never looks met.
 
 ## Planted attacks

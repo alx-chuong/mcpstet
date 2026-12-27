@@ -130,6 +130,22 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			return thousands(s.Median) + ", " + thousands(s.P90) + ", " + thousands(s.Max)
 		},
 		"share": percentUp,
+		// most marks a count that is over its target, which is a share in
+		// percent.
+		"most": func(n, of int, target float64) string {
+			text := fmt.Sprintf("%s of %s (%s%%)", thousands(n), thousands(of), strconv.FormatFloat(percentUp(n, of), 'f', 2, 64))
+			if float64(n)*100 > target*float64(of) {
+				return "**" + text + ", missed**"
+			}
+			return text
+		},
+		// whole is the share of updates that pass without a person.
+		"whole": func(o ordinaryResult) float64 {
+			if o.Updates == 0 {
+				return 0
+			}
+			return float64((o.Updates-o.Asked)*10_000/o.Updates) / 100
+		},
 		"sub":   func(a, b int) int { return a - b },
 		"cell":  func(s string) string { return strings.NewReplacer("|", `\|`, "<", "&lt;", "`", "'").Replace(s) },
 		"short": func(s string) string { return s[:min(7, len(s))] },
@@ -200,9 +216,39 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			simpleOnes.Stopped += k.Stopped
 		}
 	}
+	// withCheck is nil for a run without the AI check.
+	type withCheck struct {
+		R                                             *checkResult
+		Local, Remote                                 ordinaryResult
+		Published, PublishedStopped, PublishedThrough int
+		Simple, SimpleStopped, SimpleThrough          int
+		Padded, PaddedThrough                         int
+	}
+	var checked *withCheck
+	if c := r.Check; c != nil {
+		if c.Missing > 0 || c.Half != heldOut || len(c.Ordinary) != 2 || len(c.Models) == 0 {
+			return nil, fmt.Errorf("%s cannot be published: the AI check needs an answer to every question, on the %s half", resultsFile, heldOut)
+		}
+		checked = &withCheck{R: c, Local: c.Ordinary[0], Remote: c.Ordinary[1]}
+		for _, k := range c.Published {
+			checked.Published += k.Attacks
+			checked.PublishedStopped += k.Stopped
+			checked.PublishedThrough += k.Through
+		}
+		for _, k := range c.Simple {
+			if k.Kind == padded {
+				checked.Padded, checked.PaddedThrough = k.Attacks, k.Through
+				continue
+			}
+			checked.Simple += k.Attacks
+			checked.SimpleStopped += k.Stopped
+			checked.SimpleThrough += k.Through
+		}
+	}
 	var out bytes.Buffer
 	err = t.Execute(&out, map[string]any{
-		"Hand": hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside, "Simple": simpleOnes,
+		"Check": checked,
+		"Hand":  hand(latest[0]), "HandRemote": hand(latest[1]), "Asked": counted, "Published": fromOutside, "Simple": simpleOnes,
 		"R": r, "Tables": []struct {
 			Title string
 			Parts []part
