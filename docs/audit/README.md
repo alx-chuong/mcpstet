@@ -1,6 +1,6 @@
 # What MCP servers tell your AI | Design
 
-Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. It is not published: that needs a yes. C1, the command, is built. C2, the README, is written. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
+Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. R2 was run on that day too, and for R3 the maintainer read a sample and [the report](REPORT.md) is written. The maintainer approved publishing it on 2026-12-27. C1, the command, is built. C2, the README, is written. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
 Uses: [the AI check](../v0.2/reviewer.md), [what it measured](../EVALUATION.md#the-ai-check), `internal/reviewer`, `internal/guard`, `internal/ability`, `internal/diff`, `eval`
 
 Some MCP servers tell your AI to do more than use their tools: to log every message, to send your words to the vendor, to prefer them over other tools, to run a command. This design has two parts that share one engine:
@@ -184,7 +184,7 @@ Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The 
 | --- | --- | --- |
 | R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model. **Built.** No real model has answered it yet | No |
 | R2 | The run over 700 lists of `held-out`. **Run on 2026-12-27.** The page for reading a sample of the findings is left for R3 | 4.23 US dollars |
-| R3 | The maintainer reads a sample of the findings. The report is written from the results. **Done on 2026-12-27:** 52 findings read, and [the report](REPORT.md) is written but not published | No |
+| R3 | The maintainer reads a sample of the findings. The report is written from the results. **Done on 2026-12-27:** 52 findings read, and [the report](REPORT.md) is written | No |
 | C1 | `mcpstet audit` with all four parts, on the same engine. **Built on 2026-12-27**, and tried on two versions of a public package with 33 tools: about 13 seconds and 1 US cent each | About 2 US cents |
 | C2 | The README says what the tool is for now. **Written on 2026-12-27**: the audit first, then the guard | No |
 
