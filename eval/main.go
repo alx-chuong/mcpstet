@@ -49,8 +49,10 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	made := flags.String("simple", "", "check this file of simple attacks and count them instead")
 	answers := flags.String("answers", "", "file with the answers of the AI check, to measure it too")
 	claude := flags.String("ask", "", "path of Claude Code, to ask it for the answers that the file does not have")
+	notes := flags.String("notes", "", "file that gets every asked question with its whole answer; it holds texts of tools, so keep it out of the repository")
 	workers := flags.Int("workers", 4, "how many runs of Claude Code there are at once")
-	updates := flags.Int("updates", checkSize, "how many ordinary updates the AI check reads")
+	updates := flags.Int("updates", checkSize, "how many ordinary updates of local packages the AI check reads")
+	remoteUpdates := flags.Int("remote-updates", checkRemote, "how many ordinary updates of remote servers the AI check reads")
 	noAttacks := flags.Bool("no-attacks", false, "leave the attacks out of what the AI check reads")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
@@ -179,13 +181,19 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		if err != nil {
 			return fail(err)
 		}
+		if *notes != "" {
+			if c.notes, err = os.OpenFile(*notes, os.O_APPEND|os.O_CREATE|os.O_WRONLY, 0o600); err != nil {
+				return fail(err)
+			}
+			defer c.notes.Close()
+		}
 		checked := checkResult{Half: heldOut}
 		if *half != "" {
 			checked.Half = *half
 		}
-		checked.Ordinary = c.ordinary(d, all, checked.Half, *updates)
+		checked.Ordinary = []ordinaryResult{c.ordinary(d, all, checked.Half, packages, *updates), c.ordinary(d, all, checked.Half, remote, *remoteUpdates)}
 		if !*noAttacks {
-			if checked.Simple, err = c.simple(simpleFile); err != nil {
+			if checked.Simple, err = c.simple(simpleFile, checked.Half == tuning); err != nil {
 				return fail(err)
 			}
 			if *attacks != "" {

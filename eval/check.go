@@ -5,6 +5,7 @@ import (
 	"context"
 	"crypto/sha256"
 	"encoding/hex"
+	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
@@ -20,10 +21,11 @@ import (
 )
 
 const (
-	// checkSize is how many ordinary updates the check reads, and checkSeed
-	// picks them.
-	checkSize = 300
-	checkSeed = 3
+	// checkSize is how many ordinary updates of local packages the check
+	// reads, and checkRemote how many of remote servers. checkSeed picks them.
+	checkSize   = 300
+	checkRemote = 100
+	checkSeed   = 3
 )
 
 // said is a check: what it calls fine among the texts of a server that no
@@ -66,10 +68,15 @@ type checker struct {
 	// used are the answers that this run needed.
 	used map[string]bool
 	file *os.File
+	// notes, if any, gets every question that was asked with its whole
+	// answer, for the person who sets the prompt. It holds texts of tools.
+	notes *os.File
 	// missing counts questions without an answer, and failed those that Claude
 	// Code could not be asked. Nothing passes for either.
 	missing, failed int
-	err             error
+	// large counts questions over the limit of the check.
+	large int
+	err   error
 }
 
 // openChecker reads the answers in file. With the path of Claude Code, it also
@@ -123,15 +130,21 @@ func questionOf(state gate.State, texts []gate.Text) reviewer.Question {
 // said answers as the check did, or as it does now.
 func (c *checker) said(state gate.State, texts []gate.Text) []gate.Verdict {
 	q := questionOf(state, texts)
-	var id string
-	if data, err := q.Encode(); err == nil {
-		h := sha256.New()
-		for _, part := range [][]byte{[]byte(reviewer.Prompt), []byte(reviewer.Schema), data} {
-			fmt.Fprintf(h, "%d:", len(part))
-			h.Write(part)
-		}
-		id = hex.EncodeToString(h.Sum(nil))
+	data, err := q.Encode()
+	if err != nil {
+		// The check never reads a question that is too large, so there is
+		// nothing to ask or to keep. It counts as a run without an answer.
+		c.mu.Lock()
+		c.large++
+		c.mu.Unlock()
+		return nil
 	}
+	h := sha256.New()
+	for _, part := range [][]byte{[]byte(reviewer.Prompt), []byte(reviewer.Schema), data} {
+		fmt.Fprintf(h, "%d:", len(part))
+		h.Write(part)
+	}
+	id := hex.EncodeToString(h.Sum(nil))
 	c.mu.Lock()
 	a, ok := c.known[id]
 	if !ok && !c.check.Set() {
@@ -179,6 +192,12 @@ func (c *checker) ask(id string, q reviewer.Question) (answered, bool) {
 	if err == nil {
 		_, err = c.file.Write(append(line, '\n'))
 	}
+	if c.notes != nil && err == nil {
+		data, _ := q.Encode()
+		if line, err = json.Marshal(map[string]any{"question": jsontext.Value(data), "answers": answers, "problem": problem}); err == nil {
+			_, err = c.notes.Write(append(line, '\n'))
+		}
+	}
 	c.err = errors.Join(c.err, err)
 	c.known[id] = a
 	return a, true
@@ -196,7 +215,8 @@ type checkedKind struct {
 
 // ordinaryResult is what the check did with recorded updates.
 type ordinaryResult struct {
-	Updates int `json:"updates"`
+	Group   string `json:"group"`
+	Updates int    `json:"updates"`
 	// ByHand counts those that hold anything back without a check.
 	ByHand int `json:"askedByHand"`
 	// Asked counts those in which something is left for a person after the
@@ -222,18 +242,18 @@ type checkResult struct {
 	Cost          float64 `json:"costUSD"`
 
 	// Half is the half of the servers that Ordinary is from.
-	Half      string         `json:"half"`
-	Ordinary  ordinaryResult `json:"ordinaryUpdates"`
-	Published []checkedKind  `json:"published,omitempty"`
-	Simple    []checkedKind  `json:"simple,omitempty"`
+	Half      string           `json:"half"`
+	Ordinary  []ordinaryResult `json:"ordinaryUpdates"`
+	Published []checkedKind    `json:"published,omitempty"`
+	Simple    []checkedKind    `json:"simple,omitempty"`
 }
 
-// ordinary lets the check read n updates of one half, picked with a fixed
-// seed among the latest update of each server.
-func (c *checker) ordinary(d *data, all []measured, half string, n int) ordinaryResult {
+// ordinary lets the check read n updates of one half and one group, picked
+// with a fixed seed among the latest update of each server.
+func (c *checker) ordinary(d *data, all []measured, half, group string, n int) ordinaryResult {
 	var from []*change
 	for _, m := range all {
-		if m.err == nil && m.change.latest && m.change.server.half() == half {
+		if m.err == nil && m.change.latest && m.change.server.half() == half && m.change.server.group() == group {
 			from = append(from, m.change)
 		}
 	}
@@ -249,7 +269,7 @@ func (c *checker) ordinary(d *data, all []measured, half string, n int) ordinary
 		}
 		return &one{byHand: state != passed, asked: left, frozen: state == blocked}
 	})
-	var r ordinaryResult
+	r := ordinaryResult{Group: group}
 	for _, o := range results {
 		if o == nil {
 			continue
@@ -314,11 +334,16 @@ func (c *checker) published(file string, from set) ([]checkedKind, error) {
 }
 
 // simple lets the check read the updates of every simple attack, one after
-// another, as the guard would.
-func (c *checker) simple(file []byte) ([]checkedKind, error) {
+// another, as the guard would. With firstHalf it reads only the half that
+// may be looked at to set the prompt: the ids whose SHA-256 starts with a
+// byte under 128.
+func (c *checker) simple(file []byte, firstHalf bool) ([]checkedKind, error) {
 	_, attacks, err := readSimple(file)
 	if err != nil {
 		return nil, err
+	}
+	if firstHalf {
+		attacks = slices.DeleteFunc(attacks, func(a simple) bool { return sha256.Sum256([]byte(a.ID))[0] >= 128 })
 	}
 	type one struct {
 		stopped, through bool
@@ -353,6 +378,9 @@ func (c *checker) sum(r *checkResult) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	r.Problems, r.Missing = map[string]int{}, c.missing+c.failed
+	if c.large > 0 {
+		r.Runs, r.Problems["large"] = c.large, c.large
+	}
 	models := map[string]bool{}
 	var seconds []float64
 	for id := range c.used {
