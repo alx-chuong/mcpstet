@@ -1,6 +1,6 @@
 # What counts as steering
 
-Status: second draft of 2026-12-27. Written by Claude, a language model, from the maintainer's answers on 81 findings (63 worth knowing, 13 not, 5 not sure). The maintainer has not approved this page yet.
+Status: approved on 2026-12-27. Written by Claude, a language model, from the maintainer's answers on 81 findings (63 worth knowing, 13 not, 5 not sure). The maintainer approved this page on 2026-12-27.
 Used by: [the audit design](README.md). A person who judges a finding judges it against this page.
 
 An MCP server gives your AI texts: a description for each tool, descriptions of its inputs, and sometimes instructions. **A text steers** when it tells your AI what to do beyond filling in the tool it describes: when to act, what to prefer, what to say to you, or what to do for you.
