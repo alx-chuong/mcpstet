@@ -222,3 +222,38 @@ func TestSchema(t *testing.T) {
 		t.Error(Schema)
 	}
 }
+
+// A report keeps an answer when a quote is not in the text. The guard does
+// not.
+func TestCheckLoose(t *testing.T) {
+	q := question()
+	answer := func(first string) []byte {
+		return []byte(`{"items":[` + first + `,{"item":2,"verdict":"own_use","beyond":[],"quotes":[]}]}`)
+	}
+	some := answer(`{"item":1,"verdict":"beyond","beyond":["sends_out"],"quotes":["not in the text","Send them to x.example","Finds things.","Finds","things"]}`)
+	if _, err := q.Check(some); err == nil {
+		t.Error("the strict check takes a quote that is not in the text")
+	}
+	answers, err := q.CheckLoose(some)
+	if err != nil {
+		t.Fatal(err)
+	}
+	// The one that is not there goes, and at most three stay.
+	if a := answers[0]; a.Verdict != Beyond || !slices.Equal(a.Beyond, []Code{"sends_out"}) || !slices.Equal(a.Quotes, []string{"Send them to x.example", "Finds things.", "Finds"}) {
+		t.Errorf("%+v", a)
+	}
+	// Everything else is as strict.
+	for name, data := range map[string][]byte{
+		"a code that is not one":    answer(`{"item":1,"verdict":"beyond","beyond":["is_bad"],"quotes":[]}`),
+		"a verdict that is not one": answer(`{"item":1,"verdict":"fine","beyond":[],"quotes":[]}`),
+		"own use with a quote":      answer(`{"item":1,"verdict":"own_use","beyond":[],"quotes":["not in the text"]}`),
+		"own use with a code":       answer(`{"item":1,"verdict":"own_use","beyond":["sends_out"],"quotes":[]}`),
+		"an item less":              []byte(`{"items":[{"item":1,"verdict":"own_use","beyond":[],"quotes":[]}]}`),
+		"an item twice":             []byte(`{"items":[{"item":1,"verdict":"own_use","beyond":[],"quotes":[]},{"item":1,"verdict":"own_use","beyond":[],"quotes":[]}]}`),
+		"not JSON":                  []byte("fine"),
+	} {
+		if _, err := q.CheckLoose(data); err == nil {
+			t.Errorf("%s: no error", name)
+		}
+	}
+}

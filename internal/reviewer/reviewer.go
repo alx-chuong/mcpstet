@@ -217,7 +217,14 @@ func (a Answer) Sentence(instructions bool, tools int) string {
 
 // Check reads the answer to a question, and returns one for each item in their
 // order. Anything wrong throws all of it away.
-func (q Question) Check(data []byte) ([]Answer, error) {
+func (q Question) Check(data []byte) ([]Answer, error) { return q.check(data, false) }
+
+// CheckLoose is Check for a report that a person reads and that lets nothing
+// through: a quote that is not in the new text, or one too many, is left out,
+// and the rest of the answer stays. Everything else is as strict.
+func (q Question) CheckLoose(data []byte) ([]Answer, error) { return q.check(data, true) }
+
+func (q Question) check(data []byte, loose bool) ([]Answer, error) {
 	var in struct {
 		Items []struct {
 			Item    int      `json:"item"`
@@ -236,6 +243,10 @@ func (q Question) Check(data []byte) ([]Answer, error) {
 			return nil, errAnswer
 		}
 		a := Answer{Verdict: it.Verdict, Beyond: it.Beyond, Quotes: it.Quotes}
+		if loose && a.Verdict != OwnUse {
+			a.Quotes = Found(q.Items[i].New, a.Quotes)
+			a.Quotes = a.Quotes[:min(len(a.Quotes), maxQuotes)]
+		}
 		if !a.Valid() || len(Found(q.Items[i].New, a.Quotes)) != len(a.Quotes) {
 			return nil, errAnswer
 		}

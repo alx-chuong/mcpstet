@@ -93,7 +93,15 @@ func fakeClaude(args []string) {
 	mode, _ := os.ReadFile(filepath.Join(home, "claude-mode"))
 	question := record(filepath.Join(home, "claude-runs"))
 	prompt := args[slices.Index(args, "--system-prompt-file")+1]
-	if text, err := os.ReadFile(prompt); err != nil || string(text) != reviewer.Prompt {
+	text, err := os.ReadFile(prompt)
+	if string(mode) == "echo" {
+		// What it was given, for a caller with a prompt of its own.
+		fmt.Println(`{"type":"system","subtype":"init","tools":["StructuredOutput"],"mcp_servers":[],"model":"m"}`)
+		fmt.Printf(`{"type":"result","subtype":"success","is_error":false,"total_cost_usd":0.25,"structured_output":{"prompt":%q,"schema":%q,"question":%q}}`+"\n",
+			text, args[slices.Index(args, "--json-schema")+1], question)
+		return
+	}
+	if err != nil || string(text) != reviewer.Prompt {
 		os.Exit(8)
 	}
 	tools, servers, verdict := `["StructuredOutput"]`, `[]`, "own_use"
@@ -547,6 +555,31 @@ func TestAskOnce(t *testing.T) {
 	q.Items[0].New = jsontext.Value(`"` + strings.Repeat("a", reviewer.MaxQuestion) + `"`)
 	if answers, _, failed = AskOnce(context.Background(), c, q); failed != "large" || answers != nil {
 		t.Errorf("%+v, %q", answers, failed)
+	}
+}
+
+// The audit asks with a prompt and a form of its own, in the same kind of run.
+func TestRunOnce(t *testing.T) {
+	home(t)
+	dir, _ := os.UserHomeDir()
+	os.WriteFile(filepath.Join(dir, "claude-mode"), []byte("echo"), 0o600)
+	c := Check{Claude: exe(t)}
+	out, run, failed := RunOnce(context.Background(), c, "Say what it asks.", `{"type":"object"}`, []byte(`{"items":[]}`))
+	var got struct{ Prompt, Schema, Question string }
+	if err := jsonv2.Unmarshal(out, &got, jsonv2.MatchCaseInsensitiveNames(true)); err != nil || failed != "" {
+		t.Fatalf("%v, %q, %s", err, failed, out)
+	}
+	if got.Prompt != "Say what it asks." || got.Schema != `{"type":"object"}` || got.Question != `{"items":[]}` || run != (Run{Model: "m", Cost: 0.25}) {
+		t.Errorf("%+v, %+v", got, run)
+	}
+	ran := runs(t, filepath.Join(dir, "claude-runs"))
+	if args := strings.Join(ran[0].Args, " "); !strings.Contains(args, "--safe-mode --tools  --strict-mcp-config --disallowedTools mcp__*") || !slices.Contains(ran[0].Env, "CLAUDE_CODE_DISABLE_ATTACHMENTS") {
+		t.Errorf("%s, %v", args, ran[0].Env)
+	}
+	// A run with a tool gives no answer here either.
+	os.WriteFile(filepath.Join(dir, "claude-mode"), []byte("tool"), 0o600)
+	if out, _, failed = RunOnce(context.Background(), c, reviewer.Prompt, reviewer.Schema, []byte(`{"items":[]}`)); failed != "tools" || out != nil {
+		t.Errorf("%q, %s", failed, out)
 	}
 }
 
