@@ -25,6 +25,12 @@ import (
 )
 
 var (
+	// readPrompt asks which texts steer. It is not the prompt of the guard's
+	// check: that one decides what an AI gets, and this one what a person is
+	// told. The form of an answer is the same.
+	//
+	//go:embed read.txt
+	readPrompt string
 	//go:embed explain.txt
 	explainPrompt string
 	//go:embed explain.json
@@ -142,7 +148,7 @@ func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
 			continue
 		}
 		r.Questions++
-		out, run, failed := ask(ctx, reviewer.Prompt, reviewer.Schema, data)
+		out, run, failed := ask(ctx, readPrompt, reviewer.Schema, data)
 		r.Runs = append(r.Runs, run)
 		if failed != "" {
 			unread(part, failed)
