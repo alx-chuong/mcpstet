@@ -99,6 +99,7 @@ MCPstet cannot say that a change is harmless. It can ask the question that a per
 | `hidden-text` | You could not see these characters, but your AI reads them. Do not approve it if they hold words |
 | `secret-files` | This is ordinary for a tool that manages your sign-ins. Do not approve it if the tool is for something else |
 | `credentials` | This is ordinary for a tool that signs in somewhere. Check that this one has to |
+| `commands-model` | An order about how to fill in this tool is ordinary. Do not approve it if the order is about other tools, about what you asked for, or about reading or sending something |
 | `orders-model` | Orders about using this tool are ordinary. Check any order about other tools, files or messages |
 | `new-link` | Your AI may open it or send something there. Check that it belongs to the maker of this server |
 | `blank-run` | Text after it is easy to miss. Read to the end |
