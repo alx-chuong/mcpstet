@@ -44,7 +44,8 @@ computer, mcpstet guard watches your apps' local servers while you work.
 Usage:
   mcpstet demo
   mcpstet guard    on | status | review | off | agent
-  mcpstet audit    <export.json> [--name <server>] [--json] [--no-check]
+  mcpstet audit    <https address> [--name <server>] [--json] [--no-check]
+  mcpstet audit    [options] -- <command that starts the server>
   mcpstet snapshot <export.json> --name <server> [--dir <project>]
   mcpstet verify   <export.json> --name <server> [--dir <project>] [--json]
   mcpstet diff     <export.json> --name <server> [--dir <project>] [--json]
@@ -58,9 +59,12 @@ On your computer:
 
 Before you add a server:
   audit      Say what its texts tell your AI to do, what its tools are and
-             how much of the context they take. Your Claude Code reads the
-             texts, so they go to Anthropic. --no-check leaves that part out.
-             With --name it is saved, and the next audit says what changed.
+             how much of the context they take. It asks the server for its
+             list and calls no tool. A command after -- starts the server on
+             this computer. A saved list works too: audit <export.json>.
+             Your Claude Code reads the texts, so they go to Anthropic.
+             --no-check leaves that part out. With --name it is saved, and
+             the next audit says what changed.
 
 In a repository and in CI:
   snapshot   Record the first approved list. Asks for confirmation.
@@ -72,6 +76,7 @@ Options:
   --name     Server name that selects the baseline (required, but not by audit)
   --dir      Project folder that holds .mcpstet (default: current folder)
   --json     Print one JSON object on standard output (verify, diff, audit)
+  --timeout  How many seconds a server may take, normally 120 (audit)
   --terminal Review in the terminal, not in the browser (snapshot and approve)
 
 verify, diff and audit read standard input when the file is "-".

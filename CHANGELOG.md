@@ -10,7 +10,7 @@ command line or the report format; the baseline format changes only with a new
 
 ### Added
 
-- `mcpstet audit <export.json>` for a server you are about to add: what its texts ask of
+- `mcpstet audit` for a server you are about to add, at a web address, started by a command or from a saved list: what its texts ask of
   your AI, what its tools are and how many tokens they take. Your own Claude Code reads the texts,
   so they go to Anthropic or the service that its settings name. `--no-check` leaves that out. With
   `--name` the audit is saved, and the next one says what changed. It approves nothing.

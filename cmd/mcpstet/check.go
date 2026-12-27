@@ -11,6 +11,7 @@ import (
 	"fmt"
 	"maps"
 	"os"
+	"os/signal"
 	"path/filepath"
 	"runtime"
 	"slices"
@@ -235,6 +236,24 @@ func claudeForAudit(model, effort string) (audit.Asker, error) {
 		out, run, problem := guard.RunWith(ctx, guard.Check{Claude: program}, guard.Model{Name: model, Effort: effort}, prompt, schema, question)
 		return out, audit.Run{Model: run.Model, Cost: run.Cost}, problem
 	}, nil
+}
+
+// readCommand starts a server and reads its tools. It calls none of them.
+func (a app) readCommand(command []string, timeout time.Duration) (*catalog.Catalog, error) {
+	stop := make(chan os.Signal, 1)
+	signal.Notify(stop, os.Interrupt)
+	defer signal.Stop(stop)
+	list, err := guard.Reader{Command: command, Env: os.Environ(), Timeout: timeout, Version: version(), Stop: stop}.Read()
+	if errors.Is(err, guard.ErrStopped) {
+		return nil, errAuditStopped
+	}
+	if e, ok := errors.AsType[*guard.ReadError](err); ok && len(e.Tail) > 0 {
+		fmt.Fprintln(a.stderr, "The end of the server's error output:")
+		for _, line := range e.Tail {
+			fmt.Fprintf(a.stderr, "  | %s\n", display.Line(strings.TrimRight(line, "\r")))
+		}
+	}
+	return list, err
 }
 
 // whyUnread says in words why an audit has no answer for a text.

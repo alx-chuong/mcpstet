@@ -26,12 +26,6 @@ const (
 	// maxRelists is how often a list that changes while it is read is read
 	// again.
 	maxRelists = 3
-
-	legacyVersion = "2025-11-25"
-	modernVersion = "2026-07-28"
-	// features are the ones Claude Code declares. Some servers list more tools
-	// for a client that has them.
-	features = `{"roots":{"listChanged":true},"elicitation":{"form":{},"url":{}}}`
 )
 
 // Reader reads the tools and instructions of a server once. It never calls a
@@ -241,8 +235,7 @@ func (c *conversation) serve(m message) {
 // server/discover, and then falls back to initialize. No wait means that it
 // does not ask.
 func (c *conversation) read(wait time.Duration, version string) (*catalog.Catalog, error) {
-	client := fmt.Sprintf(`{"name":"mcpstet","version":%q}`, version)
-	meta := fmt.Sprintf(`"_meta":{"io.modelcontextprotocol/protocolVersion":%q,"io.modelcontextprotocol/clientCapabilities":%s,"io.modelcontextprotocol/clientInfo":%s}`, modernVersion, features, client)
+	meta := gate.Meta(version)
 	discover := ""
 	var hello message
 	var err error
@@ -257,7 +250,7 @@ func (c *conversation) read(wait time.Duration, version string) (*catalog.Catalo
 	}
 	if !modern {
 		meta = ""
-		initialize := c.ask("initialize", fmt.Sprintf(`{"protocolVersion":%q,"capabilities":%s,"clientInfo":%s}`, legacyVersion, features, client))
+		initialize := c.ask("initialize", fmt.Sprintf(`{"protocolVersion":%q,"capabilities":%s,"clientInfo":%s}`, gate.LegacyVersion, gate.Features, gate.ClientInfo(version)))
 		if hello, err = c.answer(c.deadline, initialize, discover); err != nil {
 			return nil, c.late(err)
 		}
