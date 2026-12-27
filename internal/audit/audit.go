@@ -17,6 +17,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"slices"
 	"strings"
+	"sync"
 	"unicode"
 	"unicode/utf8"
 
@@ -54,6 +55,16 @@ type Run struct {
 // answer as it is, what the run took, and "" or the word for why there is no
 // answer.
 type Asker func(ctx context.Context, prompt, schema string, question []byte) ([]byte, Run, string)
+
+type runKey struct{}
+
+// RunOf is which reading of a list a question belongs to, from 1. One answer
+// misses much of what another finds, so a list can be read several times, and
+// the one who asks may want to keep the answers apart.
+func RunOf(ctx context.Context) int {
+	n, _ := ctx.Value(runKey{}).(int)
+	return max(n, 1)
+}
 
 // kinds has the fixed words for each kind that the check names. With several,
 // the first one here is the heading: what leaves or stays hidden says more to
@@ -93,6 +104,8 @@ type Finding struct {
 	Asks string
 	// Texts are what the check quoted, each with the rest of its sentence.
 	Texts []string
+	// Seen is how many of the readings found it.
+	Seen int
 }
 
 // Result is the audit of one server.
@@ -111,10 +124,21 @@ type Result struct {
 	// NoLine counts findings without the line of the model.
 	NoLine int
 	Runs   []Run
+	// Times is how often the list was read. Lost counts the readings that
+	// gave no answer while another one did.
+	Times, Lost int
 }
 
-// Read audits a tool list.
+// Read audits a tool list with one reading.
 func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
+	return ReadTimes(ctx, ask, list, 1)
+}
+
+// ReadTimes audits a tool list. It reads the list times times, at once, and a
+// finding is what any of the readings found: what only one of them finds is as
+// often worth knowing as what all of them find.
+func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int) Result {
+	times = max(times, 1)
 	var items []reviewer.Item
 	for _, t := range list.Tools {
 		items = append(items, reviewer.Item{Key: reviewer.Key{Name: t.Name}, New: t.Definition})
@@ -122,10 +146,11 @@ func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
 	if list.Instructions != nil {
 		items = append(items, reviewer.Item{Key: reviewer.Key{Instructions: true}, New: list.Instructions})
 	}
-	r := Result{Tools: len(list.Tools), Texts: len(items)}
+	r := Result{Tools: len(list.Tools), Texts: len(items), Times: times}
 	type found struct {
 		item   reviewer.Item
 		answer reviewer.Answer
+		seen   int
 	}
 	var flagged []found
 	unread := func(part []reviewer.Item, why string) {
@@ -148,20 +173,55 @@ func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
 			continue
 		}
 		r.Questions++
-		out, run, failed := ask(ctx, readPrompt, reviewer.Schema, data)
-		r.Runs = append(r.Runs, run)
-		if failed != "" {
-			unread(part, failed)
+		type reading struct {
+			out    []byte
+			run    Run
+			failed string
+		}
+		readings := make([]reading, times)
+		var all sync.WaitGroup
+		for n := range readings {
+			all.Go(func() {
+				out, run, failed := ask(context.WithValue(ctx, runKey{}, n+1), readPrompt, reviewer.Schema, data)
+				readings[n] = reading{out, run, failed}
+			})
+		}
+		all.Wait()
+		together, seen := make([]reviewer.Answer, len(part)), make([]int, len(part))
+		good, why := 0, ""
+		for _, one := range readings {
+			r.Runs = append(r.Runs, one.run)
+			answers, err := []reviewer.Answer(nil), error(nil)
+			if one.failed == "" {
+				answers, err = q.CheckLoose(one.out)
+			}
+			if one.failed != "" || err != nil {
+				if why == "" {
+					why = cmpOr(one.failed, "answer")
+				}
+				continue
+			}
+			good++
+			for i, a := range answers {
+				if !a.Raises() {
+					continue
+				}
+				seen[i]++
+				if seen[i] > 1 {
+					together[i] = together[i].And(a)
+				} else {
+					together[i] = a
+				}
+			}
+		}
+		if good == 0 {
+			unread(part, why)
 			continue
 		}
-		answers, err := q.CheckLoose(out)
-		if err != nil {
-			unread(part, "answer")
-			continue
-		}
-		for i, a := range answers {
-			if a.Raises() {
-				flagged = append(flagged, found{part[i], a})
+		r.Lost += times - good
+		for i, a := range together {
+			if seen[i] > 0 {
+				flagged = append(flagged, found{part[i], a, seen[i]})
 			}
 		}
 	}
@@ -181,7 +241,7 @@ func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
 	for i, f := range flagged {
 		finding := Finding{
 			Instructions: f.item.Instructions, Unsure: f.answer.Verdict == reviewer.Unsure,
-			Kinds: f.answer.Beyond, Heading: noKind, Why: noKindWhy, Asks: lines[i],
+			Kinds: f.answer.Beyond, Heading: noKind, Why: noKindWhy, Asks: lines[i], Seen: f.seen,
 		}
 		if !f.item.Instructions {
 			finding.Names = []string{f.item.Name}
@@ -203,6 +263,10 @@ func Read(ctx context.Context, ask Asker, list *catalog.Catalog) Result {
 				finding.Texts = append(finding.Texts, text)
 			}
 		}
+		// A text that holds another one says it twice.
+		finding.Texts = slices.DeleteFunc(slices.Clone(finding.Texts), func(t string) bool {
+			return slices.ContainsFunc(finding.Texts, func(o string) bool { return o != t && strings.Contains(t, o) })
+		})
 		if finding.Asks == "" {
 			r.NoLine++
 		}
@@ -447,6 +511,13 @@ func around(text jsontext.Value, quote string) string {
 		return clean(quote, maxText)
 	}
 	return clean(sentence, maxText)
+}
+
+func cmpOr(a, b string) string {
+	if a != "" {
+		return a
+	}
+	return b
 }
 
 // Lines are the lines of a finding as a person reads them.

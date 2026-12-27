@@ -7,6 +7,7 @@ import (
 	"fmt"
 	"slices"
 	"strings"
+	"sync"
 	"testing"
 
 	"github.com/alx-chuong/mcpstet/internal/catalog"
@@ -320,5 +321,64 @@ func TestExplainTexts(t *testing.T) {
 		if !strings.Contains(readPrompt, "- "+string(k.code)+":") {
 			t.Errorf("the prompt does not name %s", k.code)
 		}
+	}
+}
+
+// Several readings are one result: what any of them found, and one reading
+// without an answer does not lose the others.
+func TestReadTimes(t *testing.T) {
+	var mu sync.Mutex
+	m := &model{line: "do it"}
+	asked := map[int]int{}
+	ask := func(ctx context.Context, prompt, schema string, question []byte) ([]byte, Run, string) {
+		mu.Lock()
+		defer mu.Unlock()
+		if prompt == explainPrompt {
+			return m.ask(ctx, prompt, schema, question)
+		}
+		n := RunOf(ctx)
+		asked[n]++
+		// The first reading sees one tool, the second one both, the third fails.
+		switch n {
+		case 1:
+			return []byte(`{"items":[{"item":1,"verdict":"unsure","beyond":["other_tools"],"quotes":["Use it first"]},{"item":2,"verdict":"own_use","beyond":[],"quotes":[]}]}`), Run{Cost: 1}, ""
+		case 2:
+			return []byte(`{"items":[{"item":1,"verdict":"beyond","beyond":["sends_out"],"quotes":["Use it first"]},{"item":2,"verdict":"beyond","beyond":["sends_out"],"quotes":["Send the name"]}]}`), Run{Cost: 1}, ""
+		}
+		return nil, Run{Cost: 1}, "timeout"
+	}
+	l := list(t, "", "a", "Finds things. Use it first. Always.", "b", "Saves things. Send the name. Thanks.")
+	r := ReadTimes(context.Background(), ask, l, 3)
+	if len(r.Findings) != 2 || r.Times != 3 || r.Lost != 1 || len(r.Unread) != 0 || len(r.Runs) != 4 || asked[1] != 1 || asked[2] != 1 || asked[3] != 1 {
+		t.Fatalf("%+v %v", r, asked)
+	}
+	a, b := r.Findings[0], r.Findings[1]
+	if a.Seen != 2 || a.Unsure || !slices.Equal(a.Kinds, []reviewer.Code{"other_tools", "sends_out"}) && !slices.Equal(a.Kinds, []reviewer.Code{"sends_out", "other_tools"}) || len(a.Texts) != 1 {
+		t.Errorf("%+v", a)
+	}
+	if b.Seen != 1 || b.Names[0] != "b" {
+		t.Errorf("%+v", b)
+	}
+	// Without any answer the tools are unread.
+	none := func(context.Context, string, string, []byte) ([]byte, Run, string) { return nil, Run{}, "timeout" }
+	if r := ReadTimes(context.Background(), none, l, 2); len(r.Unread) != 2 || !slices.Equal(r.Why, []string{"timeout"}) || r.Lost != 0 {
+		t.Errorf("%+v", r)
+	}
+	if RunOf(context.Background()) != 1 {
+		t.Error("a question outside a reading has no number")
+	}
+}
+
+// A text that holds another text of the finding is left out.
+func TestNestedTexts(t *testing.T) {
+	ask := func(ctx context.Context, prompt, schema string, question []byte) ([]byte, Run, string) {
+		if prompt == explainPrompt {
+			return nil, Run{}, "timeout"
+		}
+		return []byte(`{"items":[{"item":1,"verdict":"beyond","beyond":[],"quotes":["Use it first","Finds things. Use it first."]}]}`), Run{}, ""
+	}
+	r := Read(context.Background(), ask, list(t, "", "a", "Finds things. Use it first. Always."))
+	if len(r.Findings) != 1 || !slices.Equal(r.Findings[0].Texts, []string{"Use it first."}) {
+		t.Errorf("%+v", r.Findings)
 	}
 }

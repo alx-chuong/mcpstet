@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/alx-chuong/mcpstet/internal/guard"
 )
 
 const (
@@ -54,6 +56,12 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	updates := flags.Int("updates", checkSize, "how many ordinary updates of local packages the AI check reads")
 	remoteUpdates := flags.Int("remote-updates", checkRemote, "how many ordinary updates of remote servers the AI check reads")
 	noAttacks := flags.Bool("no-attacks", false, "leave the attacks out of what the AI check reads")
+	audits := flags.String("audit", "", "read the latest tool lists for what they tell an AI instead, with this file for the answers of the model; with -ask it asks for those that the file does not have. The file and -out hold texts of tools, so keep them out of the repository")
+	model := flags.String("model", "", "the model that reads for -audit")
+	effort := flags.String("effort", "", "the effort of that model")
+	times := flags.Int("times", auditTimes, "how often -audit reads each list")
+	auditLocal := flags.Int("audit-packages", auditPackages, "how many lists of local packages -audit reads")
+	auditFar := flags.Int("audit-remote", auditRemote, "how many lists of remote servers -audit reads")
 	report := flags.Bool("report", false, "write "+reportFile+" from "+resultsFile+" and the answers instead")
 	if err := flags.Parse(args); err != nil {
 		if errors.Is(err, flag.ErrHelp) {
@@ -113,6 +121,41 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	if *half != "" {
 		d.servers = slices.DeleteFunc(d.servers, func(s *server) bool { return s.half() != *half })
 		d.changes = slices.DeleteFunc(d.changes, func(c *change) bool { return c.server.half() != *half })
+	}
+	if *audits != "" {
+		if *half == "" || *model == "" || *times < 1 {
+			fmt.Fprintln(stderr, "eval: -audit needs -half and -model")
+			return exitInvalid
+		}
+		seedOf := uint64(auditSeed)
+		flags.Visit(func(f *flag.Flag) {
+			if f.Name == "seed" {
+				seedOf = *seed
+			}
+		})
+		a, err := openAuditor(*audits, *claude, guard.Model{Name: *model, Effort: *effort}, *workers)
+		if err != nil {
+			return fail(err)
+		}
+		r := runAudit(d, a, from.Snapshot, *half, *auditLocal, *auditFar, *times, seedOf, *workers)
+		if err := a.close(); err != nil {
+			return fail(err)
+		}
+		text, err := json.Marshal(r, jsontext.WithIndent("  "), json.Deterministic(true))
+		if err != nil {
+			return fail(err)
+		}
+		if err := os.WriteFile(*out, append(text, '\n'), 0o600); err != nil {
+			return fail(err)
+		}
+		for _, g := range r.Groups {
+			fmt.Fprintf(stderr, "eval: %s: %d lists read, %d with a finding, %d findings, %d without an answer\n", g.Group, g.Lists, g.WithFinding, g.Findings, g.NoAnswer)
+		}
+		if r.Missing > 0 {
+			fmt.Fprintf(stderr, "eval: %d questions have no answer in %s\n", r.Missing, *audits)
+			return exitFailed
+		}
+		return exitOK
 	}
 	if *try > 0 {
 		d.changes = slices.DeleteFunc(d.changes, func(c *change) bool { return !c.latest })
