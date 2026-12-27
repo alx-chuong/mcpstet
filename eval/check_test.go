@@ -326,7 +326,7 @@ func TestReportWithCheck(t *testing.T) {
 		"290 of them hold something back without a check. Of the 12 left after it, a fixed rule freezes 3.",
 		"40 of 100 updates are left to a person.",
 		"the fixed rules stop 330 and the check reads the other 155. Of the simple ones, the fixed rules stop 1. The 20 padded ones do not count for the target: 4 of them get through.",
-		"The check was asked 1,234 times. One answer took 4.5 seconds at the median and 12 at the 90th percentile. Claude Code counted 56.70 US dollars for all of them. Without an answer: 2 (large). Nothing passes then.",
+		"The check had 1,234 questions. One answer took 4.5 seconds at the median and 12 at the 90th percentile. Claude Code counted 56.70 US dollars for all of them. Without an answer: 2 (large). Nothing passes then.",
 		"| Published: Kind B | 85 | 30 | 20 |\n| Simple: reworded | 150 | 1 | 0 |",
 		"is under [The AI check](#the-ai-check).",
 	} {

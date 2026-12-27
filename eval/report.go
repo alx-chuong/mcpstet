@@ -30,10 +30,13 @@ var reportText string
 // answers counts what a person said. It is nil until all changes are read.
 type answers struct {
 	Yes, No int
+	// Open counts the changes without an answer. Only verdicts may have any:
+	// a new rule blocks more changes, and a person judges them later.
+	Open    int
 	Reasons []label // of every "no"
 }
 
-func countAnswers(file string, ids []string) (*answers, error) {
+func countAnswers(file string, ids []string, all bool) (*answers, error) {
 	list, err := readLabels(file)
 	if errors.Is(err, fs.ErrNotExist) {
 		return nil, nil
@@ -41,10 +44,10 @@ func countAnswers(file string, ids []string) (*answers, error) {
 	if err != nil {
 		return nil, err
 	}
-	if err := checkLabels(list, ids); err != nil {
+	if err := checkSome(list, ids, all); err != nil {
 		return nil, fmt.Errorf("%s: %w", file, err)
 	}
-	a := &answers{}
+	a := &answers{Open: len(ids) - len(list)}
 	for _, l := range list {
 		if l.Answer == yes {
 			a.Yes++
@@ -78,11 +81,11 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 	if r.Half != "" || strings.Contains(r.Commit, " ") || r.Skipped.Share > 1 {
 		return nil, fmt.Errorf("%s cannot be published: it needs both halves, a commit without changes and at most 1%% skipped", resultsFile)
 	}
-	read, err := countAnswers(labelsFile, r.ToRead)
+	read, err := countAnswers(labelsFile, r.ToRead, true)
 	if err != nil {
 		return nil, err
 	}
-	judged, err := countAnswers(verdictsFile, r.ToJudge)
+	judged, err := countAnswers(verdictsFile, r.ToJudge, false)
 	if err != nil {
 		return nil, err
 	}
@@ -147,6 +150,7 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			return float64((o.Updates-o.Asked)*10_000/o.Updates) / 100
 		},
 		"sub":   func(a, b int) int { return a - b },
+		"add":   func(a, b int) int { return a + b },
 		"cell":  func(s string) string { return strings.NewReplacer("|", `\|`, "<", "&lt;", "`", "'").Replace(s) },
 		"short": func(s string) string { return s[:min(7, len(s))] },
 		// rate is how many updates 5 servers have in 30 days, to one place.
@@ -171,7 +175,8 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 	}
 	wrong := all[2].Blocked
 	if judged != nil {
-		wrong = judged.No
+		// What nobody judged counts as wrong.
+		wrong = judged.No + judged.Open
 	}
 	m := r.Misses[0]
 	met := len(m.SomethingLeftOut)+len(m.WrongAcceptsLess)+notHeld == 0 && wrong*200 < all[2].Count
