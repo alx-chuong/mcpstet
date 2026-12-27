@@ -1,6 +1,6 @@
 # What MCP servers tell your AI | Design
 
-Status: proposed on 2026-12-27, second version. Not approved, and nothing of it is built. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
+Status: second version of 2026-12-27. The maintainer approved it for step R1 on that day, and R1 is built in `internal/audit`. The other steps are not built, and R2, the publishing in R3, and C2 each need a yes. An independent reviewer read the first version and said not to build it as it was. What it found is worked in, and so are two tries on whole tool lists.
 Uses: [the AI check](../v0.2/reviewer.md), [what it measured](../EVALUATION.md#the-ai-check), `internal/reviewer`, `internal/guard`, `internal/ability`, `internal/diff`, `eval`
 
 Some MCP servers tell your AI to do more than use their tools: to log every message, to send your words to the vendor, to prefer them over other tools, to run a command. This design has two parts that share one engine:
@@ -132,7 +132,7 @@ To save an export, the server has to be started, which runs its code. For someon
 
 | Step | Builds | Costs money |
 | --- | --- | --- |
-| R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model | No |
+| R1 | The engine: whole lists, lenient quotes for the audit only, splitting, the second question, a finding in five lines. Tested with a stand-in for the model. **Built.** No real model has answered it yet | No |
 | R2 | The run over 700 lists of `held-out`, and a page for reading the findings | About 105 US dollars |
 | R3 | The maintainer reads the findings. The report is written from the results | No |
 | C1 | `mcpstet audit` with all four parts, on the same engine | No |
