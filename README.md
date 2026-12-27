@@ -87,7 +87,7 @@ Measured on recorded changes of real servers, and on 60 made-up attacks, with co
 | Is anything left out of the review? | 0 | 0 of 17,760 changes |
 | Are the made-up attacks held back? | 60 | 60 |
 | Does the first screen name every changed item? | 95% | 91.40%, **missed** |
-| Does the first screen have every new text in full? | 70% | 38.04%, **missed** |
+| Does the first screen have every new text in full? | 70% | 37.95%, **missed** |
 
 The two shares are for the latest change of each local package, in the terminal review. A text
 that is cut there is marked, and typing its number shows it in full. The page in the browser
