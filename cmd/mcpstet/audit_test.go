@@ -22,17 +22,21 @@ import (
 // auditor is the model of these tests. It flags every text with the words in
 // flags, which are "vendor" if it is empty, and gives the two answers.
 type auditor struct {
-	flags   string
-	answers [2]string
-	problem string
-	mu      sync.Mutex
-	asked   int
+	flags     string
+	answers   [2]string
+	problem   string
+	failFirst bool
+	mu        sync.Mutex
+	asked     int
 }
 
-func (m *auditor) ask(_ context.Context, _, _ string, question []byte) ([]byte, audit.Run, string) {
+func (m *auditor) ask(ctx context.Context, _, _ string, question []byte) ([]byte, audit.Run, string) {
 	m.mu.Lock()
 	m.asked++
 	m.mu.Unlock()
+	if m.failFirst && audit.RunOf(ctx) == 1 {
+		return nil, audit.Run{}, "timeout"
+	}
 	if m.problem != "" {
 		return nil, audit.Run{}, m.problem
 	}
@@ -292,7 +296,7 @@ func TestAuditServer(t *testing.T) {
 	// A server that cannot be read ends it before the model is asked.
 	before := m.asked
 	for _, args := range [][]string{{server.URL}, {"--", exe, "fake-server", p.path("missing")}, {"--", "no-such-program"}} {
-		if got := p.audit(m, "", args...); got.code != exitFailed || got.stdout != "" {
+		if got := p.audit(m, "", args...); got.code != exitFailed || got.stdout != "" || strings.Contains(got.stderr, "cannot read my tools") {
 			t.Errorf("%q: exit %d, %s%s", args, got.code, got.stderr, got.stdout)
 		}
 	}
@@ -303,5 +307,49 @@ func TestAuditServer(t *testing.T) {
 	}
 	if m.asked != before {
 		t.Error("the model was asked")
+	}
+}
+
+func TestCurrentAuditCoverage(t *testing.T) {
+	p := newProject(t)
+	m := &auditor{failFirst: true}
+	tools := strings.ReplaceAll(auditedTools, "vendor", "shop")
+	args := []string{"-", "--name", "shop", "--dir", p.dir}
+	got := p.expect(exitOK, p.audit(m, tools, args...))
+	if strings.Contains(got.stdout, "Nothing that asks") || !strings.Contains(got.stdout, "Incomplete check") {
+		t.Error(got.stdout)
+	}
+	check := func(want int) {
+		t.Helper()
+		got := p.expect(exitOK, p.audit(m, tools, append(args, "--json")...))
+		var report auditReport
+		if err := jsonv2.Unmarshal([]byte(got.stdout), &report); err != nil {
+			t.Fatal(err)
+		}
+		c := report.Check
+		if !c.Asked || c.Times != want || len(c.Reads) != 1 || c.Reads[0] != want || c.Attempts != 3 || len(c.Problems) == 0 || (want == 0) != (len(c.Unread) > 0) {
+			t.Errorf("%+v", c)
+		}
+	}
+	check(2)
+	m.problem = "timeout"
+	check(0)
+	got = p.expect(exitOK, p.audit(m, tools, args...))
+	if strings.Contains(got.stdout, "Nothing that asks") || !strings.Contains(got.stdout, "Earlier answers retained") {
+		t.Error(got.stdout)
+	}
+}
+
+func TestOversizedAuditIsNotAsked(t *testing.T) {
+	p := newProject(t)
+	m := &auditor{}
+	tools := "{\"tools\":[{\"name\":\"big\",\"inputSchema\":{},\"description\":\"" + strings.Repeat("word ", 60000) + "\"}]}"
+	got := p.expect(exitOK, p.audit(m, tools, "-", "--json"))
+	var report auditReport
+	if err := jsonv2.Unmarshal([]byte(got.stdout), &report); err != nil {
+		t.Fatal(err)
+	}
+	if m.asked != 0 || report.Check.Asked || report.Check.Times != 0 || len(report.Check.Unread) != 1 {
+		t.Fatal(report.Check)
 	}
 }

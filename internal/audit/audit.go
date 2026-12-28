@@ -128,7 +128,9 @@ type Result struct {
 	// NoLine counts findings without the line of the model.
 	NoLine int
 	Runs   []Run
-	// Times is how often the list was read. Lost counts the readings that
+	// Reads counts usable responses per submitted first-step question.
+	Reads []int
+	// Times is the requested number of readings. Lost counts the readings that
 	// gave no answer while another one did.
 	Times, Lost int
 }
@@ -218,6 +220,7 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 				}
 			}
 		}
+		r.Reads = append(r.Reads, good)
 		if good == 0 {
 			unread(part, why)
 			continue
@@ -266,7 +269,8 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 		}
 		// Tools with the same text are one finding.
 		same := slices.IndexFunc(r.Findings, func(o Finding) bool {
-			return !o.Instructions && !finding.Instructions && len(finding.Texts) > 0 && slices.Equal(o.Texts, finding.Texts) && slices.Equal(o.Kinds, finding.Kinds)
+			return !o.Instructions && !finding.Instructions && len(finding.Texts) > 0 && slices.Equal(o.Texts, finding.Texts) && slices.Equal(o.Kinds, finding.Kinds) &&
+				o.For == finding.For && o.Asks == finding.Asks && o.Unsure == finding.Unsure && o.Seen == finding.Seen
 		})
 		if same >= 0 {
 			r.Findings[same].Names = append(r.Findings[same].Names, finding.Names...)

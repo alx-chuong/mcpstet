@@ -254,7 +254,6 @@ func (s *session) ask(l Launch, over <-chan struct{}) {
 		case <-ctx.Done():
 		}
 	}()
-	removeOld(projectName, now)
 	known, used, fixes := l.lookUp(ctx, start, r, now)
 	select {
 	case <-over:
@@ -296,7 +295,7 @@ func (r Releases) fixed(id string) bool {
 // could then tell another registry their names.
 func (l Launch) Private() bool {
 	start := release.Read(l.Command)
-	if start.OtherRegistry || len(start.Options()) > 0 {
+	if len(release.InlineEnv(l.Command)) != 0 || start.OtherRegistry || len(start.Options()) > 0 {
 		return true
 	}
 	env := l.Env
@@ -499,16 +498,6 @@ func (q question) locked(packages, names []string, date time.Time, more func(fol
 }
 
 const projectName = "mcpstet-npm-"
-
-// removeOld removes the folders of sessions that were killed.
-func removeOld(prefix string, now time.Time) {
-	old, _ := filepath.Glob(filepath.Join(os.TempDir(), prefix+"*"))
-	for _, folder := range old {
-		if info, err := os.Lstat(folder); err == nil && info.IsDir() && now.Sub(info.ModTime()) > time.Hour {
-			os.RemoveAll(folder)
-		}
-	}
-}
 
 // emptyProject makes a folder that npm takes for a project of its own.
 func emptyProject() (folder string, remove func(), err error) {

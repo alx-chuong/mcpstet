@@ -224,7 +224,7 @@ func openPage(t *testing.T) (*questions, string, func(method, path, body string,
 func TestPage(t *testing.T) {
 	q, out, call := openPage(t)
 	file := filepath.Join(out, "read", "labels.jsonl")
-	const send = `{"labelId":"","reader":"%s","answer":"%s","reason":"%s","date":""}`
+	send := `{"labelId":"` + q.parts[0].Answers[2].LabelID + `","reader":"%s","answer":"%s","reason":"%s","date":""}`
 
 	for path, want := range map[string]string{"/": "<!doctype html>", "/page.js": "drawReview", "/style.css": "--page", "/review/cards.js": "createElement", "/review/cards.css": ".review", "/api/parts": `"kind":"blocked"`} {
 		if code, body := call("GET", path, ""); code != 200 || !strings.Contains(body, want) {
@@ -248,6 +248,7 @@ func TestPage(t *testing.T) {
 		fmt.Sprintf(send, "maintainer", "no", " the  address "),
 	} {
 		i := strings.Count(read(t, file), "maintainer")
+		answer = strings.Replace(answer, q.parts[0].Answers[2].LabelID, q.parts[0].Answers[i].LabelID, 1)
 		if code, body := call("POST", fmt.Sprintf("/api/answer/0/%d", i), answer); code != 200 {
 			t.Error(code, body)
 		}
@@ -303,7 +304,10 @@ func TestPage(t *testing.T) {
 	if err := other.parts[0].save(2, l); err != nil {
 		t.Fatal(err)
 	}
-	call("POST", "/api/answer/0/0", fmt.Sprintf(send, "maintainer", "no", "another answer"))
+	if code, _ := call("POST", "/api/answer/0/0", fmt.Sprintf(send, "maintainer", "yes", "")); code != 409 {
+		t.Fatal(code)
+	}
+	call("POST", "/api/answer/0/0", fmt.Sprintf(strings.Replace(send, list[2].LabelID, list[0].LabelID, 1), "maintainer", "no", "another answer"))
 	list, _ = readLabels(file)
 	if err := checkLabels(list, []string{list[0].LabelID, list[1].LabelID, list[2].LabelID}); err != nil || list[0].Reason != "another answer" {
 		t.Error(err, list)
@@ -348,5 +352,18 @@ func TestTrial(t *testing.T) {
 		if r, err := q.parts[0].review(i); err != nil || len(r.Cards) == 0 || r.Questions[display.AskText] == "" {
 			t.Error(err, r)
 		}
+	}
+}
+
+func TestSampleKeepsAnswers(t *testing.T) {
+	_, out, _ := openPage(t)
+	before := read(t, filepath.Join(out, readings, "labels.jsonl"))
+	file := filepath.Join(out, verdicts, "labels.jsonl")
+	if err := writeLabels(file, []label{{LabelID: "id", Reader: "maintainer", Answer: yes}}); err != nil {
+		t.Fatal(err)
+	}
+	saved := read(t, file)
+	if err := writeSample(&data{}, nil, out, 1, 1); err == nil || read(t, file) != saved || read(t, filepath.Join(out, readings, "labels.jsonl")) != before {
+		t.Fatal("sample overwritten")
 	}
 }

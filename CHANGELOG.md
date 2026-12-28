@@ -80,6 +80,14 @@ command line or the report format; the baseline format changes only with a new
 
 ### Fixed
 
+- Isolated the Windows demo recorder from personal settings and commands. The build checks the page and narration against the current evaluation.
+- Kept Claude Code project settings private during setup, refused incomplete shared files and stale edits, and serialized approval writes. Existing protections can take opt-outs without another review. Repairs retain them.
+- Skipped background npm lookups for inline environment overrides. Temporary cleanup now touches only the current run's own folders.
+- Bounded waiting client messages and local list reads, released Windows job handles and kept distinct numeric request IDs separate. Browser reviews open the selected version even after an earlier decision.
+- Reported actual audit coverage separately from prior answers, kept distinct explanations separate and suppressed server diagnostics that may contain arguments.
+- Both export scripts require Python 3.9+ and `export_replies.py`. They verify both replies before replacing a file.
+- Protected evaluation answers during sample creation and navigation. The simple attack target counts only cases reaching the check.
+
 - `diff --json` and `verify --json` no longer take minutes when much of a large list changed.
 
 ## [0.1.0] - 2026-12-20

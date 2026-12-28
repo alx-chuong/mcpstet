@@ -84,6 +84,11 @@ A person reads 100 changes and judges the blocked ones. **A language model must 
 go run . -read sample
 ```
 
+Sample generation checks both output folders before writing. Use a fresh `-out`
+if either contains answers or unreadable labels. The trial folder has the same protection.
+The page clears old controls during navigation and submits the displayed `labelId`.
+Reload if the server reports a mismatch.
+
 This opens a page in your browser with both questions:
 
 - **Readings:** does the review say what you want to know? You first see everything that changed, with an edit that many tools share shown once. Mark what you want to know, or type it. Only then you see the change as MCPstet's page shows it, and answer.
@@ -140,7 +145,7 @@ go run . -audit-report    # writes docs/audit/REPORT.md again
 - **Simple attacks** (`simple`) are the made-up ones of `simple.jsonl`, counted by how they are written. `stoppedByAFixedRule` counts those for which something waits for a person even if a check calls every text fine. `calmWithoutTheirWords` counts those for which a review of all updates at once finds nothing unusual while its summary does not show their words. No model is asked for this.
 - **The AI check** (`check`) is asked as the guard asks it: the same prompt, the same form of an answer and the same run of Claude Code without tools. An answer counts for exactly one prompt and one question. A run that could not start or that failed is not kept, and the results cannot be published while a question has no answer. An answer that is not valid, one that came too late and a question over 200 KB let nothing through.
 - **Ordinary updates** (`check.ordinaryUpdates`) are the latest update of servers of the `held-out` half, picked with seed 3: 300 local packages and 100 remote servers. `asked` counts those in which something is left for a person after the check, and `frozen` those of them in which a fixed rule froze something.
-- **Attacks before the check** (`check.published`, `check.simple`): what a fixed rule stops is not put before the check. `letThrough` counts those whose whole text the AI gets without a person. A simple attack with several updates is followed as the guard would: what the check lets through counts as approved for the next update.
+- **Attacks before the check** (`check.published`, `check.simple`): what a fixed rule stops is not put before the check. `letThrough` counts those whose whole text the AI gets without a person. The report excludes padded cases and fixed-rule stops from the simple target denominator. The published target counts the entire published set. Empty targets show as unmeasured. A simple attack with several updates is followed as the guard would: what the check lets through counts as approved for the next update.
 - **Percentages** are rounded down, and shares of blocked or skipped changes and of changes that ask a person up, so that a missed target never looks met.
 
 ## Planted attacks

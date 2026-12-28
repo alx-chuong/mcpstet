@@ -18,7 +18,10 @@ var resumeProcess = windows.NewLazySystemDLL("ntdll.dll").NewProc("NtResumeProce
 // closes, so the server cannot outlive this process, however that ends.
 type group struct{ job windows.Handle }
 
-func (g group) kill() { windows.TerminateJobObject(g.job, 1) }
+func (g group) kill() {
+	defer windows.CloseHandle(g.job)
+	windows.TerminateJobObject(g.job, 1)
+}
 
 // command prepares a program. Windows runs a batch file such as npx.cmd
 // through cmd.exe, which has its own rules for quoting.

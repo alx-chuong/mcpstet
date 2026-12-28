@@ -5,6 +5,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { browserFiles, fill, goBuild, need, pack, pretty } from "./kit.mjs";
+import claims from "./claims.mjs";
 import { evidence, facts, unproven } from "./facts.mjs";
 import { approved, attack, harmless, reworded, tickets, yours } from "./cases.mjs";
 import config from "./demo.config.mjs";
@@ -106,7 +107,7 @@ const data = {
   baseline: runs.baseline,
 };
 const proven = facts(proof, data);
-for (const [words, holds] of proven) need(holds, words);
+for (const [words, holds] of [...proven, ...claims({ json: () => data })]) need(holds, words);
 const left = unproven([...stages.flatMap(s => [s.title, ...s.text]), ...limits.flatMap(l => [l.title, ...l.items.flat()]), ...updates.map(u => u.about), ...origins].join("\n"), proven);
 need(!left, "facts.mjs has no proof for: " + left);
 const html = fill(page("index.html"), {

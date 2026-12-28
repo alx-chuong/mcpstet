@@ -11,7 +11,7 @@ An agent never fills in a result of a person. A failed check gets a fix or a kno
 | Gate | Proof | State |
 | --- | --- | --- |
 | Tests | The CI run of the tagged commit | |
-| Evaluation | [EVALUATION.md](../EVALUATION.md#release-rule), for the code of the release | Met for `f9811cf`. Run it again if `internal/ability`, `internal/risk`, `internal/gate`, `internal/display` or the overview changes |
+| Evaluation | [EVALUATION.md](../EVALUATION.md#release-rule), for the code of the release | Met for `d3a2f7c`. Run it again if `internal/ability`, `internal/risk`, `internal/gate`, `internal/display` or the overview changes |
 | Real use | [Log](#real-use), 5 days | |
 | By hand | [Checks](#checks-by-hand), Windows and macOS | |
 | First use by someone else | [First use](#first-use-by-someone-else) | |
@@ -130,18 +130,20 @@ Every step with "yes" waits for the maintainer.
 > **MCP servers can change what they tell your AI after you approved them. MCPstet now stops the change, shows you what is new in your browser, and asks.**
 >
 > **New**
-> - `mcpstet guard on` protects the local servers of Claude Code, Claude Desktop and Cursor. A changed tool is held back until you approve it. A change that looks dangerous stops the server.
+> - `mcpstet guard on` protects the local servers of Claude Code, Claude Desktop and Cursor. A changed tool is held back until you approve it. A change that looks dangerous freezes that tool.
+> - `mcpstet audit` reads local or remote servers and saved lists. Claude Code checks their text unless you use `--no-check`.
+> - The export scripts now require Python 3.9+ and `export_replies.py` beside the launcher. Both replies must pass validation before the export is replaced.
 > - Every review opens as a page in your browser. It shows each change inside its sentence, and leaves nothing out. `--terminal` keeps it in the terminal.
 > - `mcpstet demo` shows all of it without touching anything.
 >
 > **Results** ([all of them](../EVALUATION.md))
 > - Nothing was left out of the review in 17,760 recorded changes, and all 60 made-up attacks were held.
-> - Missed: for local packages, the first screen in the terminal names every changed item in 91.40% of the latest changes (target 95%), and has every new text in full in 38.04% (target 70%).
+> - Missed: for local packages, the first screen in the terminal names every changed item in 91.40% of the latest changes (target 95%), and has every new text in full in 37.95% (target 70%).
 > - Real use: *days, reviews, wrong blocks, from the log.*
-> - Readings by a person: *result, or "not done yet".*
+> - A person judged all 41 frozen recorded changes to be false alarms. The 100-change browser review study is pending.
 >
 > **Known limits**
-> - Remote servers are not covered.
+> - Continuous guarding covers only local servers. Remote audits are one-time checks.
 > - It compares what a server says about its tools, not what they do.
 > - *Apps that are not tested yet.*
 >

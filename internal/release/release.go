@@ -197,6 +197,17 @@ func Read(command []string) Start {
 	return Start{Unclear: slices.Contains(unclear, name) || at > 0 && strings.ContainsRune(command[at], ' ')}
 }
 
+// InlineEnv returns assignments passed through env before the runner.
+func InlineEnv(command []string) []string {
+	var variables []string
+	for _, arg := range command[:inner(command)] {
+		if strings.Contains(arg, "=") {
+			variables = append(variables, arg)
+		}
+	}
+	return variables
+}
+
 // inner returns the place of the program that cmd /c or env starts.
 func inner(command []string) int {
 	at := 0

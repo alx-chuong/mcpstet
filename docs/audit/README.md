@@ -49,7 +49,8 @@ Sends your prompt to the vendor
 
 - **A finding is never dropped** because a line is missing. The first version said two things about this that did not fit together.
 - **A quote alone was noise** when the maintainer read 22 of them, so the other lines are there to give it context.
-- **Tools with the same text** are shown once, with their names.
+- **Tools share a finding** only when the quotes, kinds, purpose, explanation, uncertainty,
+  number of readings that flagged them and history status agree.
 
 ## The engine
 
@@ -105,6 +106,21 @@ It can also [read the list from a server itself](one-step.md). It exits 0 when t
 - **Audits are kept apart from baselines,** in `.mcpstet/audits/<name>.json`, with the whole list and its findings. `.mcpstet/<name>.json` stays what `snapshot` and `approve` write. A hash alone could not say what changed.
 - **Without Claude Code,** or if a question fails, parts 2 to 4 are there and part 1 says why it is missing.
 - **Texts go** to the maker of the model that your Claude Code uses, and nowhere else.
+
+### Current coverage
+
+The audit tries three readings per submitted batch. Only a complete run with no
+findings gets the line saying nothing was found. Unchanged texts can retain earlier
+findings even if the current check failed or was skipped.
+
+| JSON field under `check` | Meaning for this run |
+| --- | --- |
+| `asked` | At least one batch was submitted |
+| `attemptsPerBatch` | Requested readings per submitted batch, omitted if none |
+| `readsPerBatch` | Usable readings in submission order, including zeros |
+| `times` | Minimum successful readings across all texts, zero if any were unread or none were submitted |
+| `unread` | Texts with no usable reading, even when earlier answers are retained |
+| `problems` | Reasons for missing readings, including partial failures |
 
 How it was built, where the table above leaves it open:
 

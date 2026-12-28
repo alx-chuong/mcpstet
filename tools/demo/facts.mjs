@@ -42,7 +42,7 @@ export function evidence() {
 export function facts(e, data) {
   const { runs, readme, design, evaluation, numbers: n, answer } = e, [attack, soft, chrome, svelte] = ["attack", "reworded", "chrome", "svelte"].map(answer), [was, now] = ["1.13.0", "1.14.0"].map(v => e.list(`testdata/chrome-devtools-mcp/${v}.json`));
   const changed = now.filter(t => JSON.stringify(t) !== JSON.stringify(was.find(x => x.name === t.name))).length;
-  const between = readme.includes("The guard sits between the app and each server"), local = readme.includes("**It does not cover remote servers,** plugin servers, claude.ai connectors and Claude\n  Desktop extensions. Prompts and resources are not compared.");
+  const between = readme.includes("It sits between your AI app and each local server"), local = readme.includes("**It does not cover remote servers,** plugin servers, claude.ai connectors and Claude Desktop\n  extensions. Prompts and resources are not compared.");
   return [
     // The attack
     ["A server changed its tool. MCPstet asks you first.", attack.reviews.length === 1 && soft.reviews.length === 1],
@@ -97,7 +97,7 @@ export function facts(e, data) {
     ["No AI judges it, so a text can't argue with the rules.", !/"net|"os\/exec"|"os"/.test(e.code)],
     ["But they only find words they know, and only in English.", answer("another language").reviews[0].label === "Nothing unusual found" && soft.reviews[0].label === "Nothing unusual found"],
     ["The app gets the list that you approved", attack.gets.tools.find(t => t.name === "read_ticket").description === data.words.approved],
-    ["The new text stays out of the conversation until you approve it.", readme.includes("MCPstet keeps the\nnew text away from your AI")],
+    ["The new text stays out of the conversation until you approve it.", readme.includes("Your AI keeps the version you approved")],
     ["A changed tool keeps working under its old text.", runs.day.resize.called.join() === "resize_page was called" && runs.day.resize.app !== runs.day.resize.server],
     ["A frozen one can't be called.", attack.gets.refused.join() === "read_ticket"],
     ["Nothing is approved without you", readme.includes("**No option approves for you.**")],
@@ -110,7 +110,7 @@ export function facts(e, data) {
     ["What it doesn't do", true], ["Worth knowing before you rely on it.", true], ["Not covered", true], ["What was measured", true],
     ["What a tool really does", true],
     ["MCPstet compares words, not behavior.", readme.includes("**It does not watch what a tool does.**")],
-    ["A server can turn bad without changing one.", readme.includes("server can turn bad without changing a word of that")],
+    ["A server can turn bad without changing one.", readme.includes("can turn bad without changing a word of that")],
     ["And while a new text waits, your AI still calls the updated tool.", runs.day.resize.called.join() === "resize_page was called"],
     ["What a tool returns isn't checked for risky text.", design.includes("- **Tool results, prompts, resources other than app screens, and requests from the server to the client.** They pass through unchecked.")],
     ["An attack in softer words", true],
@@ -129,30 +129,30 @@ export function facts(e, data) {
     ["If a server finds its tools through another tool, MCPstet sees them only in its results, and lets them through the first time.", readme.includes("It records the hidden tools it\n  recognizes in results, lets them through the first time")],
     ["Shared project files", true],
     ["Run guard on in each project that has an .mcp.json.", readme.includes("the project's `.mcp.json`") && e.text("internal/clients/apps.go").includes("func Places(cwd string)")],
-    ["A project's .cursor/mcp.json isn't covered.", readme.includes("It leaves a project's shared `.cursor/mcp.json` alone")],
+    ["A project's .cursor/mcp.json isn't covered.", readme.includes("leaves a project's shared\n`.cursor/mcp.json` alone")],
     ["Programs that act as you", true],
     ["Any program on your account could change your approvals.", readme.includes("Any program that runs as you can change your approvals")],
     ["An AI that controls your browser could press Approve.", readme.includes("An AI agent or an extension that controls your browser can press `Approve`")],
     ["Moving MCPstet", true],
-    ["Run \"mcpstet guard off --all\" before you move or delete it, or your servers can't start.", readme.includes("run `mcpstet guard off --all`, or the servers\n  cannot start")],
+    ["Run \"mcpstet guard off --all\" before you move or delete it, or your servers can't start.", readme.includes("run `mcpstet guard off --all`, or the servers cannot\nstart")],
     ["17,760 recorded changes", n.changes === "17,760"],
     ["The review in the terminal left nothing out.", n.leftOut.every(x => x === "0")],
-    ["21 changes were frozen.", n.frozen === "21"],
+    ["41 changes were frozen.", n.frozen === "41"],
     ["16,114 are from remote servers, 1,646 from local ones.", n.remote === "16,114" && n.local === "1,646"],
-    ["An earlier version of the review was measured, and only in the terminal.", readme.includes("shows the same changes and has not been measured yet") && evaluation.includes("with commit [f9811cf]") && e.text("docs/v0.2/changes.md").includes("In the terminal the summary is a screen of its own before the overview.")],
+    ["An earlier version of the review was measured, and only in the terminal.", readme.includes("shows the same changes and has not been measured yet") && evaluation.includes("with commit [d3a2f7c]") && e.text("docs/v0.2/changes.md").includes("In the terminal the summary is a screen of its own before the overview.")],
     ["60 made-up attacks", n.attacks === 60],
     ["An AI wrote them.", evaluation.includes("Claude, a language model, wrote [all of them]")],
     ["All 60 were held back.", n.held === 60 && evaluation.includes("All 60 were held.")],
     ["Only 13 were also frozen as dangerous, and the others waited like any change.", n.alsoFrozen === 13],
     ["Two missed goals", n.missed],
     ["In the terminal, the first screen should name every changed item for 95% of local packages, and have every new text in full for 70%.", /Every item named on the first screen \| 95%/.test(evaluation) && /Every item and text on the first screen \| 70%/.test(evaluation)],
-    ["It did for 91.40% and 38.04%.", n.named === "91.40%" && n.whole === "38.04%"],
+    ["It did for 91.40% and 37.95%.", n.named === "91.40%" && n.whole === "37.95%"],
     ["Apps tried by hand", true],
     ["Claude Code on Windows, with scripted sessions.", /\| Claude Code \| .* \| On Windows, with scripted sessions: a change was held, reviewed and approved \|/.test(readme)],
     ["In Claude Desktop, servers start through the guard, but holding a change wasn't tried.", /\| Claude Desktop \| .* On Windows, servers start through the guard\. Holding a change: not tested yet/.test(readme)],
     ["Cursor wasn't tried yet.", /\| Cursor \| .* \| Not tested yet \|/.test(readme)],
-    ["Not released yet", readme.includes("**The guard is not in a release yet.**") && e.changelog.split("## [0.1.0]")[0].includes("`mcpstet guard` for the local servers")],
-    ["The guard has to be built with Go 1.27.", readme.includes("Until v0.2.0, build it with [Go 1.27]")],
+    ["Not released yet", readme.includes("**The audit and the guard are not in a release yet.**") && e.changelog.split("## [0.1.0]")[0].includes("`mcpstet guard` for the local servers")],
+    ["The guard has to be built with Go 1.27.", readme.includes("Until v0.2.0,\nbuild with [Go 1.27]")],
     ["The check for pull requests is in version 0.1.0.", readme.includes("v0.1.0 has only the [checks for CI]")],
     // The recorded runs and the live answers
     ["The servers were stand-ins, and a script approved.", true], // record.mjs does so.

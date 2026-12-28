@@ -382,3 +382,11 @@ func TestNestedTexts(t *testing.T) {
 		t.Errorf("%+v", r.Findings)
 	}
 }
+
+func TestSeparatePurposes(t *testing.T) {
+	m := &model{}
+	r := Read(context.Background(), m.ask, list(t, "", "a", "Searches tickets. [sends] Send to vendor.", "b", "Deletes tickets. [sends] Send to vendor."))
+	if len(r.Findings) != 2 {
+		t.Fatalf("%+v", r.Findings)
+	}
+}

@@ -85,8 +85,9 @@ with --terminal, it is in the terminal.
 Colors are used in a terminal unless NO_COLOR is set.
 
 The export:
-  These commands never contact a server, so save its tool list first, with
-  scripts/export.sh or scripts/export.ps1 from the MCPstet repository:
+  snapshot, verify, diff and approve use saved lists. The export scripts
+  need Python 3.9+ and export_replies.py beside export.sh or export.ps1.
+  See the MCPstet repository for instructions:
   ` + exportDocs + `
 
 Exit codes:

@@ -77,6 +77,7 @@ func (r Reader) Read() (*catalog.Catalog, error) {
 			}
 		}()
 	}
+	var budget listBudget
 	var output *tail
 	attempt := func(wait time.Duration) (*catalog.Catalog, error) {
 		output = &tail{} // only the last start is worth reporting
@@ -84,7 +85,7 @@ func (r Reader) Read() (*catalog.Catalog, error) {
 		if err != nil {
 			return nil, err
 		}
-		c := &conversation{server: p, messages: make(chan message), quit: make(chan struct{}), stop: r.Stop, deadline: deadline}
+		c := &conversation{budget: &budget, server: p, messages: make(chan message), quit: make(chan struct{}), stop: r.Stop, deadline: deadline}
 		finished := make(chan struct{})
 		go func() {
 			c.listen()
@@ -119,6 +120,7 @@ func (r Reader) Read() (*catalog.Catalog, error) {
 
 // conversation is one connection to a server as its client.
 type conversation struct {
+	budget   *listBudget
 	server   *process
 	messages chan message
 	quit     chan struct{}
@@ -293,6 +295,18 @@ func (c *conversation) read(wait time.Duration, version string) (*catalog.Catalo
 	return list, nil
 }
 
+// Retries and relisting after a change share a single byte and page budget.
+type listBudget struct{ pages, listBytes int }
+
+func (c *listBudget) countPage(size int) error {
+	c.pages++
+	c.listBytes += size
+	if c.pages > 200 || c.listBytes > maxMessage {
+		return errors.New("tool lists exceeded 200 pages or 64 MiB")
+	}
+	return nil
+}
+
 // tools reads every page of the tool list. Its version is what the last page
 // says, if any does.
 func (c *conversation) tools(meta string) (*catalog.Catalog, error) {
@@ -313,6 +327,9 @@ func (c *conversation) tools(meta string) (*catalog.Catalog, error) {
 		}
 		if isError(m.raw) {
 			return nil, errors.New("the server refused to list its tools")
+		}
+		if err := c.budget.countPage(len(m.raw)); err != nil {
+			return nil, err
 		}
 		page, next, err := gate.ReadList(m.raw)
 		if err != nil {

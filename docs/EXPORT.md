@@ -9,10 +9,13 @@ normally trust it.
 ## Recommended: the export scripts
 
 `scripts/export.sh` (Linux, macOS and Git Bash) and `scripts/export.ps1` (Windows
-PowerShell 5.1 and later) save exactly what the server sent to `initialize` and
-`tools/list`. They wait until both answers are in, rather than for a fixed time, and
-write the file only when both arrived. If the server stops or never answers, they
-say so and show its last messages.
+PowerShell 5.1 and later) require **Python 3.9 or later** and `scripts/export_replies.py`
+alongside the launcher. No Python packages are needed.
+
+The scripts require separate successful JSON-RPC responses with top-level numeric IDs
+1 and 2 for `initialize` (protocol version) and `tools/list` (tools array). Notifications do not count. An error,
+missing reply or paginated list leaves the previous export intact. The scripts save
+the original JSON payloads without reformatting numbers, removing event-stream framing.
 
 A server that runs as a local command:
 
@@ -37,18 +40,13 @@ scripts/export.sh -o tickets.json -H "Authorization: Bearer $TOKEN" https://mcp.
 .\scripts\export.ps1 -Out tickets.json -Url https://mcp.example.com/mcp -Header "Authorization: Bearer $env:TOKEN"
 ```
 
-Leave out the header for a server that needs no token. The shell script needs curl
-for this; the PowerShell script needs nothing else. Both wait 30 seconds by default;
-raise it with `-t` or `-Timeout` for a server that is slow to start.
+Leave out the header for a server that needs no token. HTTP needs curl in the shell
+script. Both scripts default to 30 seconds. Raise it with `-t` or `-Timeout`.
+For CI, copy the launcher and parser together into the repository.
 
-The scripts are short and have no other dependencies. To use one in CI, copy it into
-your repository next to the export, so the job does not download code.
-
-The scripts were tested against local test servers: over stdio and HTTP, answering
-with JSON and with event streams, with a bearer token, through a batch-file
-launcher such as `npx.cmd`, starting slowly, crashing and never answering. In those
-tests the two scripts wrote byte-identical files for the same server. They have not
-yet been run against public servers, and the PowerShell script not in PowerShell 7.
+`python scripts/test_export.py` checks local stdio and HTTP fixtures, including JSON
+and event streams, on Windows with Git Bash, Windows PowerShell and PowerShell 7.
+These checks do not establish compatibility with public servers.
 
 ## Without the scripts: save the raw response
 
@@ -144,4 +142,4 @@ only the tool list, so MCPstet cannot check the server's instructions.
   to UTC differs from one made on a laptop in another zone. Pass such settings
   explicitly, here `--local-timezone UTC`.
 - **Do not use `>` in Windows PowerShell 5.1.** It writes UTF-16, which MCPstet
-  rejects with an explanation. `export.ps1` writes the server's bytes unchanged.
+  rejects with an explanation. `export.ps1` saves the JSON payloads directly.

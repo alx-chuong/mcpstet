@@ -30,7 +30,6 @@ func emptyGroup(t testing.TB) group {
 	if err != nil {
 		t.Fatal(err)
 	}
-	t.Cleanup(func() { windows.CloseHandle(job) })
 	return group{job}
 }
 
@@ -114,4 +113,12 @@ func TestPrintArguments(t *testing.T) {
 		t.Skip("runs inside TestBatchFileArguments")
 	}
 	os.WriteFile(out, []byte(strings.Join(os.Args[i+1:], "\n")), 0o600)
+}
+
+func TestJobHandleReleased(t *testing.T) {
+	g := emptyGroup(t)
+	g.kill()
+	if err := windows.SetHandleInformation(g.job, 0, 0); err != windows.ERROR_INVALID_HANDLE {
+		t.Fatalf("job handle after kill: %v", err)
+	}
 }

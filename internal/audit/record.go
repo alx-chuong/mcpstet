@@ -107,20 +107,32 @@ func (r *Record) Follow(earlier Record) {
 		}
 	}
 	foundNow := map[Text]bool{}
-	for i := range r.Findings {
-		f := &r.Findings[i]
-		f.Since = Known
+	current := r.Findings
+	r.Findings = nil
+	for _, f := range current {
+		groups := map[Since]int{}
 		for _, t := range f.texts() {
 			foundNow[t] = true
 			known := slices.ContainsFunc(then[t], func(o Finding) bool {
 				return same(t) || slices.ContainsFunc(f.Texts, func(text string) bool { return slices.Contains(o.Texts, text) })
 			})
-			switch {
-			case known:
-			case !same(t) || unreadThen[t]:
-				f.Since = New
-			case f.Since != New:
-				f.Since = OnlyNow
+			status := Known
+			if !known {
+				status = OnlyNow
+				if !same(t) || unreadThen[t] {
+					status = New
+				}
+			}
+			index, ok := groups[status]
+			if !ok {
+				index = len(r.Findings)
+				groups[status] = index
+				row := f
+				row.Since, row.Names = status, nil
+				r.Findings = append(r.Findings, row)
+			}
+			if !t.Instructions {
+				r.Findings[index].Names = append(r.Findings[index].Names, t.Tool)
 			}
 		}
 	}

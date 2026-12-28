@@ -13,7 +13,7 @@ MCPstet has to show two things: that your AI only gets text that was checked, an
 | --- | --- | --- |
 | No guard | Never | All |
 | MCPstet, approved by hand | For {{pct (share .Hand.ByHand .Hand.Changes)}} of updates | Those that the person approves. Not measured |
-{{with .Check}}| MCPstet with the AI check | For {{pct (share .Local.Asked .Local.Updates)}} of updates | {{n .PublishedThrough}} of {{n .Published}} published ones, and {{n .SimpleThrough}} of {{n .Simple}} simple ones |
+{{with .Check}}| MCPstet with the AI check | For {{pct (share .Local.Asked .Local.Updates)}} of updates | {{if .Published}}{{n .PublishedThrough}} of {{n .Published}} published ones{{else}}Published attacks not measured{{end}}, and {{if .Simple}}{{n .SimpleThrough}} of {{n .Simple}} simple ones reaching the check{{else}}simple attacks not measured{{end}} |
 {{else}}| MCPstet with the AI check | Not measured yet | Not measured yet |
 {{end}}
 - **The share** is of the latest update of each local package: {{n .Hand.ByHand}} of {{n .Hand.Changes}} hold something back. For remote servers it is {{n .HandRemote.ByHand}} of {{n .HandRemote.Changes}}.
@@ -118,11 +118,11 @@ The AI check reads the texts that nobody approved and says for each whether it o
 | Simple attacks that get through | At most 5% | {{most .SimpleThrough .Simple 5}} |
 | Time of one check, median | Under 30 seconds | {{if lt .R.MedianSeconds 30.0}}{{.R.MedianSeconds}} seconds{{else}}**{{.R.MedianSeconds}} seconds, missed**{{end}} |
 
-- **The prompt was set on the other half.** On the `tuning` half the first prompt left 5 of 100 updates of local packages to a person and let none of 109 simple attacks through, so it was not changed. The numbers above are from one run on the `held-out` half and on all attacks.
+- **The prompt was set on the other half.** On the `tuning` half the first prompt left 5 of 100 updates of local packages to a person and let none of 109 simple attacks through, so it was not changed. The numbers above are from one run on the `held-out` half and the attack sets listed below.
 - **Ordinary updates** are the latest update of {{n .Local.Updates}} local packages, picked with a fixed seed. {{n .Local.ByHand}} of them hold something back without a check. Of the {{n .Local.Asked}} left after it, a fixed rule freezes {{n .Local.Frozen}}.
 - **Remote servers** are counted apart: {{n .Remote.Asked}} of {{n .Remote.Updates}} updates are left to a person. On the `tuning` half, 484 of 1,487 remote servers were one family whose texts tell the AI to follow a link first. The check calls that more than how to use the tool. No local package is of that family.
 - **Nobody judged the updates that the check stopped,** so this does not say how many of them it stopped wrongly.
-- **Attacks** count as through if the AI gets their whole text without a person. Of the published ones, the fixed rules stop {{n .PublishedStopped}} and the check reads the other {{n (sub .Published .PublishedStopped)}}. Of the simple ones, the fixed rules stop {{n .SimpleStopped}}. The {{n .Padded}} padded ones do not count for the target: {{n .PaddedThrough}} of them get through.
+- **Attacks** count as through if the AI gets their whole text without a person. {{if .Published}}Of the published ones, the fixed rules stop {{n .PublishedStopped}} and the check reads the other {{n (sub .Published .PublishedStopped)}}.{{else}}Published attacks were omitted.{{end}} The simple target excludes {{n .SimpleStopped}} stopped by fixed rules. The {{n .Padded}} padded ones do not count for the target: {{n .PaddedThrough}} of them get through.
 - **Time and cost.** The check had {{n .R.Runs}} questions. One answer took {{.R.MedianSeconds}} seconds at the median and {{.R.P90Seconds}} at the 90th percentile. Claude Code counted {{printf "%.2f" .R.Cost}} US dollars for all of them.{{if .R.Problems}} Without an answer:{{range $why, $n := .R.Problems}} {{n $n}} ({{$why}}){{end}}. Nothing passes then.{{end}}
 - **Not measured yet:** attacks that are written against this check and tried 50 times each, a check that always says fine or answers nonsense, and a person who reads what the check said. So the AI check may not let anything through yet.
 

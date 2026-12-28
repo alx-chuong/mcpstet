@@ -11,6 +11,12 @@ node tools/demo/record.mjs
 node tools/demo/build.mjs
 ```
 
+Recording requires a fresh `out/demo/work/sandbox`. The child environment points
+`CLAUDE_CONFIG_DIR`, home folders and temporary files inside it. The child search
+path contains only the recording binaries and local npm and npx stand-ins.
+An existing sandbox stops recording. Inspect it before moving it aside.
+The build checks both the page and the narration against source evidence.
+
 The page is `out/demo/demo.html`: one file that works offline. `record.mjs` runs the real program in an empty home folder that it makes under `out/demo/work` and deletes again, so your own settings and approvals are not touched. The ids of the servers, such as `chrome-devtools-5b7b7daf`, come from the path of that home folder, so a copy in another folder gives other ones. MCPstet refuses to be set up from a temporary folder, so don't put the copy into one. `guard on` needs a person at a terminal. A script plays that part in a Windows console, which is why the recording needs Windows. The two servers are stand-ins that answer with recorded tool lists. `build.mjs` runs on any system. It stops when a sentence of the page is no longer true.
 
 ## Make the video and check everything

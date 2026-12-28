@@ -47,7 +47,7 @@ const words = {
 
 let parts = [];
 let at = { part: 0, n: 0 };
-let change, review, state;
+let change, review, state, saving = false;
 
 const kind = () => words[parts[at.part].kind];
 // Only the readings ask what matters before they show the review.
@@ -70,6 +70,10 @@ const stateKey = () => `${answer().labelId}`;
 function keep() { sessionStorage.setItem(stateKey(), JSON.stringify(state)); }
 
 async function open(part, n) {
+  if (saving) return;
+  $("bar").hidden = true;
+  $("bar").replaceChildren();
+  $("main").replaceChildren(el("p", {}, "Loading change..."));
   at = { part, n };
   const mine = at;
   state = { marks: [], other: "", nothing: false, shown: false, no: false, reason: "" };
@@ -79,11 +83,13 @@ async function open(part, n) {
   drawHeader();
   try {
     const next = await call(`api/change/${part}/${n}`);
+    if (mine !== at) return;
     const kind = parts[part].kind;
     const shown = kind === "try" || kind === "read" && state.shown ? await call(`api/review/${part}/${n}`) : null;
     if (mine !== at) return;
     change = next; review = shown;
   } catch (e) {
+    if (mine !== at) return;
     $("main").replaceChildren(el("p", { class: "error" }, e.message), el("button", { onclick: () => open(part, n) }, "Try again"));
     $("bar").hidden = true;
     return;
@@ -289,9 +295,13 @@ function drawFirst(box) {
 }
 
 async function reveal() {
+  const mine = at;
   try {
-    review = await call(`api/review/${at.part}/${at.n}`);
+    const shown = await call(`api/review/${at.part}/${at.n}`);
+    if (mine !== at) return;
+    review = shown;
   } catch (e) {
+    if (mine !== at) return;
     return drawBar(e.message);
   }
   state.shown = true;
@@ -313,13 +323,19 @@ function drawSecond(box) {
     box.append(el("div", { class: "row" }, el("input", { id: "role", value: state.role ?? "", "aria-label": "Your role", placeholder: "Your role, such as maintainer. It is published, so no name.",
       oninput: e => { state.role = e.target.value; keep(); } })));
   }
+  const displayed = at;
   const send = async (value, reason = "") => {
-    const { part, n } = at;
+    if (saving || displayed !== at) return;
+    saving = true;
+    const { part, n } = displayed;
+    $("bar").replaceChildren(el("p", {}, "Saving..."));
     try {
-      const saved = await call(`api/answer/${part}/${n}`, { labelId: "", date: "", reader: role ?? (state.role ?? "").trim(), answer: value, reason });
+      const saved = await call(`api/answer/${part}/${n}`, { labelId: given.labelId, date: "", reader: role ?? (state.role ?? "").trim(), answer: value, reason });
       parts[part].answers[n] = saved;
     } catch (e) {
       return drawBar(e.message);
+    } finally {
+      saving = false;
     }
     sessionStorage.removeItem(stateKey());
     $("status").textContent = `Change ${n + 1} is saved: ${value}.`;

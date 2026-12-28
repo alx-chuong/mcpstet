@@ -247,12 +247,7 @@ func (a app) readCommand(command []string, timeout time.Duration) (*catalog.Cata
 	if errors.Is(err, guard.ErrStopped) {
 		return nil, errAuditStopped
 	}
-	if e, ok := errors.AsType[*guard.ReadError](err); ok && len(e.Tail) > 0 {
-		fmt.Fprintln(a.stderr, "The end of the server's error output:")
-		for _, line := range e.Tail {
-			fmt.Fprintf(a.stderr, "  | %s\n", display.Line(strings.TrimRight(line, "\r")))
-		}
-	}
+	// Server diagnostics may repeat private command arguments.
 	return list, err
 }
 
