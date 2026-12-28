@@ -31,10 +31,33 @@ func pick(from []*change, n int, seed uint64) []*change {
 	return from[:min(n, len(from))]
 }
 
+// Check both parts before changing either. A partial answer is work too.
+func checkDestination(folder string) error {
+	file := filepath.Join(folder, "labels.jsonl")
+	labels, err := readLabels(file)
+	if os.IsNotExist(err) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, l := range labels {
+		if l.LabelID == "" || l != (label{LabelID: l.LabelID}) {
+			return fmt.Errorf("%s contains answers or incomplete labels; use a fresh output folder", file)
+		}
+	}
+	return nil
+}
+
 // writeSample writes n held-out changes for a person to read, and the blocked
 // ones for a verdict. Both hold texts of real tools, so they stay out of the
 // repository.
 func writeSample(d *data, all []measured, folder string, n int, seed uint64) error {
+	for _, kind := range []string{readings, verdicts} {
+		if err := checkDestination(filepath.Join(folder, kind)); err != nil {
+			return err
+		}
+	}
 	reading, toJudge := choose(all, n, seed)
 	if err := d.write(filepath.Join(folder, readings), reading); err != nil {
 		return err
@@ -82,6 +105,9 @@ func ids(changes []*change) []string {
 // write makes a folder for each change, with the full difference, the overview
 // and both lists, and a file for the answers.
 func (d *data) write(folder string, changes []*change) error {
+	if err := checkDestination(folder); err != nil {
+		return err
+	}
 	if err := os.MkdirAll(folder, 0o700); err != nil {
 		return err
 	}
@@ -118,6 +144,9 @@ func (d *data) write(folder string, changes []*change) error {
 			}
 		}
 		answers = append(answers, label{LabelID: c.LabelID})
+	}
+	if err := checkDestination(folder); err != nil {
+		return err
 	}
 	return writeLabels(filepath.Join(folder, "labels.jsonl"), answers)
 }

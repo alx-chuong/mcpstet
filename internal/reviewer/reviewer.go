@@ -67,11 +67,21 @@ type Question struct {
 // and the names of the tools, and no @ sign, which Claude Code takes as the name
 // of a file to read and send along.
 func (q Question) Encode() ([]byte, error) {
+	return q.encode(false)
+}
+
+// EncodeAudit omits the absent baseline of a first reading. Guard questions
+// always include approved, even for a tool the user has never seen.
+func (q Question) EncodeAudit() ([]byte, error) {
+	return q.encode(true)
+}
+
+func (q Question) encode(audit bool) ([]byte, error) {
 	type item struct {
 		Item     int            `json:"item"`
 		Kind     string         `json:"kind"`
 		Name     string         `json:"name,omitzero"`
-		Approved jsontext.Value `json:"approved"`
+		Approved jsontext.Value `json:"approved,omitzero"`
 		New      jsontext.Value `json:"new"`
 	}
 	out := struct {
@@ -85,7 +95,7 @@ func (q Question) Encode() ([]byte, error) {
 			kind = "instructions"
 		}
 		approved := it.Approved
-		if approved == nil {
+		if approved == nil && !audit {
 			approved = jsontext.Value("null")
 		}
 		// Before building all of it, which can be far more.

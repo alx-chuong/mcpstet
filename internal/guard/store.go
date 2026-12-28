@@ -151,6 +151,15 @@ func (s *Store) Unchanged(reviewed []byte) error {
 // on, or nil if there was none. It returns ErrChanged if that is no longer so.
 // A damaged file may be replaced by passing it as reviewed.
 func (s *Store) Approve(reviewed []byte, c *catalog.Catalog) error {
+	unlock, err := s.lock()
+	if err != nil {
+		return err
+	}
+	defer unlock()
+	return s.approveLocked(reviewed, c)
+}
+
+func (s *Store) approveLocked(reviewed []byte, c *catalog.Catalog) error {
 	data, err := baseline.Encode(s.id, c)
 	if err != nil {
 		return err
@@ -465,7 +474,7 @@ func (s *Store) Settle(reviewed []byte, c *catalog.Catalog, version string) (lef
 	// A part that only has definitions from results can leave the approvals as
 	// they are.
 	if data, err := baseline.Encode(s.id, &approved); err != nil || !bytes.Equal(data, reviewed) {
-		if err := s.Approve(reviewed, &approved); err != nil {
+		if err := s.approveLocked(reviewed, &approved); err != nil {
 			return gate.Held{}, nil, err
 		}
 	}

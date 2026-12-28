@@ -207,7 +207,13 @@ func (q *questions) handler(host string) http.Handler {
 			http.Error(w, "The answer cannot be read.", http.StatusBadRequest)
 			return
 		}
-		l.LabelID, l.Date, l.Reason = p.Answers[n].LabelID, q.today(), strings.Join(strings.Fields(l.Reason), " ")
+		q.mu.Lock()
+		defer q.mu.Unlock()
+		if l.LabelID == "" || l.LabelID != p.Answers[n].LabelID {
+			http.Error(w, "The change has moved. Reload the page.", http.StatusConflict)
+			return
+		}
+		l.Date, l.Reason = q.today(), strings.Join(strings.Fields(l.Reason), " ")
 		if l.Answer == yes {
 			l.Reason = ""
 		}
@@ -215,8 +221,6 @@ func (q *questions) handler(host string) http.Handler {
 			http.Error(w, strings.Join(faults, "; "), http.StatusBadRequest)
 			return
 		}
-		q.mu.Lock()
-		defer q.mu.Unlock()
 		send(w, l, p.save(n, l))
 	}))
 
@@ -244,7 +248,7 @@ func (p *questionList) save(n int, l label) error {
 	if err != nil {
 		return err
 	}
-	if len(list) != len(p.Answers) || list[n].LabelID != l.LabelID {
+	if len(list) != len(p.Answers) || list[n].LabelID != l.LabelID || !slices.EqualFunc(list, p.Answers, func(a, b label) bool { return a.LabelID == b.LabelID }) {
 		return errors.New("the sample was written again; start the program again")
 	}
 	list[n] = l

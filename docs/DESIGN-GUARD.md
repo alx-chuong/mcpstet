@@ -222,7 +222,12 @@ It looks for `.mcp.json` in the current project and in every project listed in `
 
 ## Shared project servers (built)
 
-A project's `.mcp.json` is shared through Git, and teammates may not have MCPstet. The guard never changes it. Instead, `guard on` adds a private entry with the same name to `projects.<path>.mcpServers` in `~/.claude.json`. Claude Code uses a private entry instead of a shared one with the same name, so only the guarded server starts, and only for this user.
+A project's `.mcp.json` is shared through Git, and teammates may not have MCPstet. Direct installation with `--config .mcp.json` is refused. If decoding fails, no entries
+from that file can be installed. Existing private copies remain removable.
+Before an edit, the guard compares the private entries under every project spelling with
+those seen at discovery. A new, missing or changed entry stops the edit.
+
+On installation, `guard on` adds a private entry with the same name to `projects.<path>.mcpServers` in `~/.claude.json`. Claude Code uses a private entry instead of a shared one with the same name, so only the guarded server starts, and only for this user.
 
 - **The entry** is a copy of the shared one with `command` and `args` changed as above. `${VAR}` references are copied as they are. `guard run` also gets `--shared` with the SHA-256 of the shared entry in [encoding v1](DESIGN.md#input-and-comparison-rules), which marks the entry as a copy.
 - **Finding the project.** Go up from the current folder to the first one that holds `.git`, or stay in the current folder if there is none. If `.git` is a file, the folder is a worktree or submodule: stop and say to run the command in the main checkout. One private entry there also covers subfolders and worktrees, so `guard status` in a worktree lists it under the main checkout.
@@ -254,13 +259,15 @@ Any other answer leaves everything held. `guard on <server>` for a protected ser
 - `held.json` records when the last one was shown, also after a review has emptied it. A client can end a session before the notification is out, or it can fail. Then the next session sends it. Two sessions that freeze something at the same moment can each send one.
 - The text is fixed apart from a count and the id. No text from a server is ever passed to a notification command.
 - Use what the system has: PowerShell toast on Windows, `osascript` on macOS, `notify-send` on Linux. Give it 5 seconds. A failure is noted on stderr and changes nothing else.
-- `guard on --no-notify` turns them off for the servers it protects, by adding the option to their `guard run` entry. `--no-lookup` works in the same way for the [daily question to npm](v0.2/checked.md#security-fixes-do-not-wait-built). Both stay when `guard on` runs again for the server, until `guard off`.
+- `guard on --no-notify` turns them off for the servers it protects, by adding the option to their `guard run` entry. `--no-lookup` works in the same way for the [daily question to npm](v0.2/checked.md#security-fixes-do-not-wait-built). With no names, an additional confirmation covers existing wrappers without a new review. Both options stay through repairs, including incomplete Windows path coverage, until `guard off`.
 - Everything new that is held is also noted on stderr with its count, and `guard status` always shows it.
 
 ## Rules and limits (built)
 
 | Limit | Value | Past it |
 | --- | --- | --- |
+| Local list read including retries | 200 pages and 64 MiB of list replies combined | Stop without an approval or partial list |
+| Waiting client input including notifications | 10,000 queued messages and 64 MiB of wire data including a write in progress, plus one newline | End the session if the server falls behind |
 | One message | 64 MiB | Stop the server, exit 3 |
 | One `tools/list` page | 8 MiB, 2,000 tools, 64 levels | Treated as a list that cannot be read |
 | Approved tools plus held tools | 2,000 each per server | Further tools are left out of the list and counted on stderr. Frozen ones that are approved are held first, then other frozen ones, then changed ones, then those that wait already |
@@ -272,6 +279,11 @@ Any other answer leaves everything held. `guard on <server>` for a protected ser
 | Open requests | 10,000 | The next request gets an error |
 | Time added to a session start | 100 ms target, without the server's own start | A finding to fix, not a runtime rule |
 
+Numeric request IDs are compared as exact decimals. Equivalent spellings share a key.
+The Windows job handle closes when the server group ends. Cleanup removes only the
+temporary directories created by that run. Forced termination may leave directories
+for the operating system or user to clean up.
+
 ## Data (built)
 
 Everything is in `<home>/.mcpstet/guard/<id>/`. Folders are created with mode 0700 and files with 0600 where the system supports it.
@@ -280,7 +292,7 @@ Everything is in `<home>/.mcpstet/guard/<id>/`. Folders are created with mode 07
 | --- | --- | --- |
 | `approved.json` | The [baseline format](DESIGN.md#baseline-file), with the id as `server`, and `serverVersion` if the server gave a [version](v0.2/quiet.md#the-summary-built) | `guard on`, `guard review` |
 | `found.json` | `formatVersion` 1, `server` and `definitions`: the tool that returned it (`via`), the inner `server` if any, `name`, `definition`, and `reviewed`, true or false | `guard run` adds new entries with `reviewed` false and never changes one. `guard review` adds or replaces one and sets it to true |
-| `changes.lock` | Empty. Locked while `found.json` or `held.json` is read and replaced, and while `guard review` writes an approval and takes it out of the held changes, so sessions that are open at once lose none of their entries. After 2 seconds of waiting, both count as not writable, but something newly frozen is saved without the lock, unless the file was replaced since it was read, and then once more with it. Whoever gets the lock removes temporary files of `found.json` that a killed program left | `guard run`, `guard on`, `guard review` |
+| `changes.lock` | Empty. Locked while `found.json` or `held.json` is read and replaced, and during every approval write, including `guard on`. `guard review` writes an approval and takes it out of the held changes, so sessions that are open at once lose none of their entries. After 2 seconds of waiting, both count as not writable, but something newly frozen is saved without the lock, unless the file was replaced since it was read, and then once more with it. Whoever gets the lock removes temporary files of `found.json` that a killed program left | `guard run`, `guard on`, `guard review` |
 | `screens.json` | `formatVersion` 1, `server` and `screens`: `uri`, `sha256`, `bytes` and the three address lists | `guard on`, `guard review` |
 | `held.json` | `formatVersion` 1, `server`, `notified` with the time of the last notification, `tools` as baseline records, `definitions` and `screens` as above, and `instructions` only when they are held: the new text, or null if they are gone. Each item has `since`, the time when exactly this content was first seen, and the instructions have `instructionsSince`. `serverVersion` is the version of the session that last sent something that waits | `guard run` adds and removes. `guard on` and `guard review` clear. If `notified` is less than 7 days old, the file stays without items |
 | `releases.json` | `formatVersion` 1, `server`, `program` and `packages` as the command names them, `since` and `why`: the [start date](v0.2/checked.md#new-releases-wait-built) and how it came about, `undated` if the user agreed to do without a date or npm is too old for one, and what `guard on` asked npm: its version as `npm`, its settings files as `settings`, and `publicRegistry`, true if it gets the packages from npm's public registry. From the daily question: `asked` and `trying`, when npm was asked last and when a session began to, `known`, what it said about versions and holes, `used`, which versions it took and which entries about holes there were when it first took them, missing from the beginning of a question until its full answer, and `fixed`, the security fixes that moved the start date | `guard on`, `guard update`, `Update now` in `guard review`. `guard run` if it is missing or damaged, if the program or a package in the command changed, and for the daily question |
@@ -315,7 +327,11 @@ Exit codes keep their [current meanings](DESIGN.md#command-contract). `guard sta
 
 `guard status --json` prints one object with `formatVersion` 1 and `servers`. Each has `app` (`claude-code`, `claude-desktop`, `cursor` or `file`), `id` (absent if not protected), `name`, `state` (`protected`, `waiting`, `frozen` or `not protected`), `partly` (true or false), `held` as a count of all that waits or is frozen, `frozen` as a count of those that are frozen, `seenNotReviewed` as a count, `approvedVersion` and `waitingVersion` if the server gave a version that is known, and `reason` when there is something else to say. If the approvals cannot be read, `state` is `frozen` with a `reason`, because the server does not start.
 
-**The offline promise.** `snapshot`, `verify`, `diff` and `approve` still never start or contact a server, or run npm. Of the packages about servers, only `internal/guard` may import `os/exec`, only `cmd/mcpstet/guard.go` and `review.go` may import `internal/guard`, `internal/gate` imports neither `os` nor `internal/guard`, and only `internal/page/page.go` may import `net` and `net/http`, to serve a review to this computer. `internal/page/browser.go` may also import `os/exec`, to open the browser. `internal/agent` and all that it imports have no way to a file, a program or the network, and what `mcpstet mcp` calls in `cmd/mcpstet` can only read.
+**The offline promise.** `snapshot`, `verify`, `diff` and `approve` still never start or contact a server, or run npm. The CLI uses `internal/guard` from `guard.go`, `review.go` and `check.go`.
+Only `internal/guard` and the browser launcher in `internal/page/browser.go` import `os/exec`.
+`internal/gate` imports neither `os` nor `internal/guard`. Network imports are confined to
+`internal/page/page.go` for local review and `internal/remote/remote.go` for the
+[direct audit](audit/one-step.md). `internal/agent` and all that it imports have no way to a file, a program or the network, and what `mcpstet mcp` calls in `cmd/mcpstet` can only read.
 
 ## Failure handling (built)
 

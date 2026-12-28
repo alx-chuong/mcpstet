@@ -19,7 +19,9 @@ import (
 	"time"
 
 	"github.com/alx-chuong/mcpstet/internal/catalog"
+	"github.com/alx-chuong/mcpstet/internal/files"
 	"github.com/alx-chuong/mcpstet/internal/gate"
+	"github.com/alx-chuong/mcpstet/internal/release"
 )
 
 const id = "tickets-3fa9c1d2"
@@ -829,10 +831,10 @@ func TestIDs(t *testing.T) {
 		y, err2 := idKey(jsontext.Value(b))
 		return err1 == nil && err2 == nil && x == y
 	}
-	if !same("1", "1.0") || !same("0", "-0") || !same("100", "1e2") || !same(`"a"`, `"\u0061"`) {
+	if !same("1", "1.0") || !same("0", "-0") || !same("100", "1e2") || !same("-0.020", "-2E-2") || !same(`"a"`, `"\u0061"`) {
 		t.Error("equal ids differ")
 	}
-	if same("1", `"1"`) || same("1", "2") || same("null", "null") {
+	if same("1", `"1"`) || same("1", "2") || same("null", "null") || same("9007199254740992", "9007199254740993") || same("1e-400", "0") {
 		t.Error("different ids are equal")
 	}
 }
@@ -918,6 +920,15 @@ func TestStore(t *testing.T) {
 	c, raw, err := store.Approved()
 	if err != nil {
 		t.Fatal(err)
+	}
+	unlock, err := store.lock()
+	if err != nil {
+		t.Fatal(err)
+	}
+	err = store.Approve(raw, c)
+	unlock()
+	if !errors.Is(err, files.ErrBusy) {
+		t.Fatalf("concurrent approval: %v", err)
 	}
 	if err := store.Approve(nil, c); !errors.Is(err, ErrChanged) {
 		t.Error("the file is not the reviewed one", err)
@@ -1311,6 +1322,7 @@ func FuzzServerLines(f *testing.F) {
 			server: &process{out: io.NopCloser(bytes.NewReader(lines)), group: emptyGroup(t)},
 			open:   map[string]message{"n1": {id: jsontext.Value("1"), method: "tools/list"}, "n2": {id: jsontext.Value("2"), method: "initialize"}},
 		}
+		defer s.server.kill()
 		s.fromServer()
 		for i, tool := range []string{"a", "evil"} {
 			m, err := parse(fmt.Appendf(nil, `{"id":%d,"method":"tools/call","params":{"name":%q}}`, 10+i, tool))
@@ -1669,5 +1681,54 @@ func TestHeldVersionInResult(t *testing.T) {
 		if got := heldVersion(t); got != step.want || held(t).Count() != 1 {
 			t.Errorf("step %d: version %q, %+v", i, got, held(t))
 		}
+	}
+}
+
+func TestBounds(t *testing.T) {
+	q := inputQueue{lines: make(chan []byte, 1)}
+	if !q.offer([]byte("a")) || q.offer([]byte("b")) {
+		t.Fatal("full input queue")
+	}
+	<-q.lines
+	q.bytes.Store(maxMessage)
+	if q.offer([]byte("ab")) {
+		t.Fatal("queue over byte limit")
+	}
+	c := listBudget{pages: 199}
+	if c.countPage(1) != nil || c.countPage(1) == nil {
+		t.Fatal("page limit")
+	}
+	c = listBudget{}
+	if c.countPage(maxMessage) != nil || c.countPage(1) == nil {
+		t.Fatal("byte limit")
+	}
+}
+
+func TestInlineEnvironment(t *testing.T) {
+	l := Launch{Command: []string{"env", "npm_config_registry=private", "env", "npm_config_before=2025-01-01", "npx", "private"}, Env: []string{}, Dir: t.TempDir()}
+	if !l.Private() || l.limit(release.Read(l.Command), nil) == "" {
+		t.Fatal("ignored inline npm configuration")
+	}
+}
+
+func TestDeafServerNotificationFlood(t *testing.T) {
+	home(t)
+	approve(t, "")
+	c := connect(t, play(t, scenario{Deaf: true}))
+	go func() {
+		note := "{\"method\":\"x\",\"params\":{\"x\":\"" + strings.Repeat("x", 1024) + "\"}}\n"
+		for range maxOpen + 2000 {
+			if _, err := io.WriteString(c.in, note); err != nil {
+				return
+			}
+		}
+	}()
+	select {
+	case <-c.done:
+		if c.err == nil || !strings.Contains(c.err.Error(), "fell behind") {
+			t.Fatalf("exit %d: %v", c.code, c.err)
+		}
+	case <-time.After(10 * time.Second):
+		t.Fatal("server remained blocked")
 	}
 }

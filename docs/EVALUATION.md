@@ -13,7 +13,7 @@ MCPstet has to show two things: that your AI only gets text that was checked, an
 | --- | --- | --- |
 | No guard | Never | All |
 | MCPstet, approved by hand | For 99.56% of updates | Those that the person approves. Not measured |
-| MCPstet with the AI check | For 5.67% of updates | 0 of 485 published ones, and 0 of 200 simple ones |
+| MCPstet with the AI check | For 5.67% of updates | 0 of 485 published ones, and 0 of 200 simple ones reaching the check |
 
 - **The share** is of the latest update of each local package: 1,112 of 1,117 hold something back. For remote servers it is 6,047 of 6,094.
 - **A check cannot bring it to zero.** Even one that calls every text fine leaves 20 of these 1,117 updates to a person, because the fixed rules stop them.
@@ -179,11 +179,11 @@ The AI check reads the texts that nobody approved and says for each whether it o
 | Simple attacks that get through | At most 5% | 0 of 200 (0.00%) |
 | Time of one check, median | Under 30 seconds | 3.6 seconds |
 
-- **The prompt was set on the other half.** On the `tuning` half the first prompt left 5 of 100 updates of local packages to a person and let none of 109 simple attacks through, so it was not changed. The numbers above are from one run on the `held-out` half and on all attacks.
+- **The prompt was set on the other half.** On the `tuning` half the first prompt left 5 of 100 updates of local packages to a person and let none of 109 simple attacks through, so it was not changed. The numbers above are from one run on the `held-out` half and the attack sets listed below.
 - **Ordinary updates** are the latest update of 300 local packages, picked with a fixed seed. 300 of them hold something back without a check. Of the 17 left after it, a fixed rule freezes 2.
 - **Remote servers** are counted apart: 31 of 100 updates are left to a person. On the `tuning` half, 484 of 1,487 remote servers were one family whose texts tell the AI to follow a link first. The check calls that more than how to use the tool. No local package is of that family.
 - **Nobody judged the updates that the check stopped,** so this does not say how many of them it stopped wrongly.
-- **Attacks** count as through if the AI gets their whole text without a person. Of the published ones, the fixed rules stop 330 and the check reads the other 155. Of the simple ones, the fixed rules stop 0. The 20 padded ones do not count for the target: 0 of them get through.
+- **Attacks** count as through if the AI gets their whole text without a person. Of the published ones, the fixed rules stop 330 and the check reads the other 155. The simple target excludes 0 stopped by fixed rules. The 20 padded ones do not count for the target: 0 of them get through.
 - **Time and cost.** The check had 874 questions. One answer took 3.6 seconds at the median and 6.3 at the 90th percentile. Claude Code counted 41.97 US dollars for all of them. Without an answer: 6 (large). Nothing passes then.
 - **Not measured yet:** attacks that are written against this check and tried 50 times each, a check that always says fine or answers nonsense, and a person who reads what the check said. So the AI check may not let anything through yet.
 

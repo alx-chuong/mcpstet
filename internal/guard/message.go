@@ -9,6 +9,7 @@ import (
 	"fmt"
 	"io"
 	"strconv"
+	"strings"
 
 	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/jsonedit"
@@ -32,7 +33,12 @@ func readLine(r *bufio.Reader) ([]byte, error) {
 		switch {
 		case err == bufio.ErrBufferFull:
 		case err == nil, err == io.EOF && len(line) > 0:
-			return bytes.Trim(line, " \t\r\n"), nil
+			trimmed := bytes.Trim(line, " \t\r\n")
+			// A queued or open message must not keep a large padding buffer alive.
+			if len(line) > 2*len(trimmed) {
+				return bytes.Clone(trimmed), nil
+			}
+			return trimmed, nil
 		default:
 			return nil, err
 		}
@@ -119,11 +125,31 @@ func idKey(id jsontext.Value) (string, error) {
 		}
 		return "s" + s, nil
 	case '0':
-		f, err := strconv.ParseFloat(string(id), 64)
-		if err != nil {
-			return "", err
+		// Keep the decimal significand exact, even beyond float64 precision.
+		mantissa, power, hasPower := strings.Cut(strings.Replace(string(id), "E", "e", 1), "e")
+		var exponent int64
+		if hasPower {
+			n, err := strconv.ParseInt(power, 10, 32)
+			if err != nil {
+				return "", errors.New("id exponent out of range")
+			}
+			exponent = n
 		}
-		return "n" + strconv.FormatFloat(f+0, 'g', -1, 64), nil
+		digits, negative := strings.CutPrefix(mantissa, "-")
+		whole, fraction, _ := strings.Cut(digits, ".")
+		digits = strings.TrimLeft(whole+fraction, "0")
+		if digits == "" {
+			return "n0", nil
+		}
+		significant := strings.TrimRight(digits, "0")
+		exponent += int64(len(digits) - len(significant) - len(fraction))
+		if negative {
+			significant = "-" + significant
+		}
+		if exponent != 0 {
+			significant += "e" + strconv.FormatInt(exponent, 10)
+		}
+		return "n" + significant, nil
 	}
 	return "", errors.New("id is missing or not a string or number")
 }

@@ -11,8 +11,8 @@ are all welcome.
   can, the export or baseline that shows the problem.
 - **New behavior:** open an issue first. MCPstet's rules are written down in
   [docs/DESIGN.md](docs/DESIGN.md), so a change in behavior starts as a change to that
-  file. Some things are out of scope on purpose: only `mcpstet guard` starts servers,
-  and there is no flag that skips the confirmation. The guard has its own
+  file. Some things are out of scope on purpose: `guard` and an explicit `audit -- <command>` can start local servers.
+  Only `audit` can read a server at a web address. Approval always needs confirmation. The guard has its own
   [design](docs/DESIGN-GUARD.md), and so does the [next version](docs/v0.2/README.md).
   [`eval`](eval/README.md) measures it and is a separate Go module.
 
@@ -53,6 +53,10 @@ go test ./internal/release -run '^$' -fuzz '^FuzzAnswers$' -fuzztime 20s
 go test ./internal/reviewer -run '^$' -fuzz '^FuzzCheck$' -fuzztime 20s
 ```
 
+For the export scripts, run `python scripts/test_export.py` with Python 3.9 or later.
+It uses a local server and temporary files. Windows also needs Git Bash and PowerShell 7.
+For demo changes, run the [Windows recording and build](tools/demo/README.md).
+
 If you change `eval` or a package that it imports, also run `go vet ./...` and
 `go test ./...` in `eval`.
 
@@ -63,7 +67,9 @@ If you change `eval` or a package that it imports, also run `go vet ./...` and
 | `internal/baseline` | Baseline format and safe storage |
 | `internal/diff` | Pure comparison, no I/O |
 | `internal/display` | Escaping, the review screen and the JSON report |
-| `internal/page` | The review in the browser, served to this computer only. The only package that uses the network |
+| `internal/page` | The review in the browser, served to this computer only |
+| `internal/remote` | HTTP client for direct audits |
+| `internal/audit` | Audit readings, findings and history |
 | `internal/demo` | The made-up server and its changes, for `mcpstet demo` and the project page. No I/O |
 | `cmd/demo-wasm` | The same demo as a program for a web page |
 | `internal/words` | Word by word comparison of two texts. No I/O |
@@ -91,8 +97,9 @@ If you change `eval` or a package that it imports, also run `go vet ./...` and
 - Add a test for every bug fix, and a fixture under `testdata` when the bug needs a
   real export.
 - Only `internal/guard` may start programs, and `internal/page/browser.go` the browser. Only
-  `cmd/mcpstet/guard.go`, `review.go` and `check.go` may import `internal/guard`. Only `internal/page/page.go` may import
-  `net` and `net/http`, to serve the review to this computer, never as a client. `internal/ability` may import only
+  `cmd/mcpstet/guard.go`, `review.go` and `check.go` may import `internal/guard`. Network imports are limited to
+  `internal/page/page.go` for loopback review and `internal/remote/remote.go` for audits.
+  Only `audit.go` and `input.go` in `cmd/mcpstet` may import `internal/remote`. `internal/ability` may import only
   `internal/catalog`, `internal/diff`, `internal/risk`, `internal/words` and the standard
   library, but not `os`. `TestImportRules` and `TestPageOnlyServes` check this.
 - New dependencies need a strong reason. Today there are two, both from `golang.org/x`.

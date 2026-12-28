@@ -27,10 +27,10 @@ export function checkout(url, commit, dir) {
 // page does not show, such as the script that node runs: run(process.execPath, ["a.txt"],
 // { first: ["bin/name.js"], shown: "name", cwd }).
 let runs = 0;
-export function run(program, args, { cwd, env = {}, codes = [0], first = [], shown = path.basename(program).replace(/\.exe$/, "") } = {}) {
+export function run(program, args, { cwd, env = process.env, codes = [0], first = [], shown = path.basename(program).replace(/\.exe$/, "") } = {}) {
   return new Promise((resolve, reject) => {
     const log = path.join(cwd, `.output-${process.pid}-${++runs}`), into = fs.openSync(log, "w"), began = performance.now();
-    const child = spawn(program, [...first, ...args], { cwd, stdio: ["ignore", into, into], env: { ...process.env, ...env } });
+    const child = spawn(program, [...first, ...args], { cwd, stdio: ["ignore", into, into], env });
     child.on("error", err => { fs.closeSync(into); fs.rmSync(log); reject(err); });
     child.on("close", code => {
       const ms = Math.round(performance.now() - began);
@@ -111,3 +111,16 @@ export const recordingFiles = {
   "cmd/mcpstet/demo_terminal_windows.go": "terminal_windows.go",
   "cmd/mcpstet/demo_terminal_other.go": "terminal_other.go",
 };
+
+// Only the recorder's stand-ins belong on PATH. Build tools use their normal
+// environment separately, before any simulated client starts.
+export function recordingEnv(box, home) {
+  const tmp = path.join(box, "temp");
+  return {
+    SystemRoot: process.env.SystemRoot, ComSpec: process.env.ComSpec,
+    PATHEXT: ".COM;.EXE;.BAT;.CMD", PATH: path.join(box, "bin"),
+    HOME: home, USERPROFILE: home, CLAUDE_CONFIG_DIR: home,
+    APPDATA: path.join(home, "AppData/Roaming"), LOCALAPPDATA: path.join(home, "AppData/Local"),
+    TMP: tmp, TEMP: tmp, TMPDIR: tmp, NO_COLOR: "1", MCPSTET_DEMO_LINK: path.join(box, "link"),
+  };
+}

@@ -318,12 +318,18 @@ func TestCopyUnderSomeSpellings(t *testing.T) {
 	}
 	s := newSetup(t, `{"projects":{}}`)
 	s.write(filepath.Join(s.project, sharedFile), shared)
-	if err := s.load().Protect(s.server("shop", Shared), program, Options{}); err != nil {
+	if err := s.load().Protect(s.server("shop", Shared), program, Options{Quiet: true, NoLookup: true}); err != nil {
 		t.Fatal(err)
 	}
 	s.write(s.file, strings.Replace(s.read(), `"projects":{`, `"projects":{"`+strings.ToUpper(s.project)+`":{},`, 1))
 	if server := s.server("shop", Shared); server.Guard != nil || !server.Copied || !strings.Contains(server.Reason, "only in some sessions") {
 		t.Errorf("%+v", server)
+	}
+	if err := s.load().Protect(s.server("shop", Shared), program, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	if g := s.server("shop", Shared).Guard; g == nil || !g.Quiet || !g.NoLookup {
+		t.Fatal("repair lost opt-outs")
 	}
 }
 
@@ -507,5 +513,36 @@ func TestFingerprintIgnoresSpacing(t *testing.T) {
 	b, err2 := fingerprint(jsontext.Value(`{ "args": ["y"], "command": "\u0078" }`))
 	if err1 != nil || err2 != nil || a != b || len(a) != 64 {
 		t.Error(a, b, err1, err2)
+	}
+}
+
+func TestProjectWriteBoundaries(t *testing.T) {
+	s := newSetup(t, `{}`)
+	file := filepath.Join(s.project, sharedFile)
+	s.write(file, shared)
+	direct, err := Load(file, s.project)
+	if err != nil {
+		t.Fatal(err)
+	}
+	if direct.Servers[0].CanProtect() || direct.Protect(direct.Servers[0], program, Options{}) == nil {
+		t.Fatal("edited shared file")
+	}
+	initial := s.server("shop", Shared)
+	if err := s.load().Protect(initial, program, Options{}); err != nil {
+		t.Fatal(err)
+	}
+	stale := s.server("shop", Shared)
+	if err := s.load().Restrict(stale, Options{Quiet: true}); err != nil {
+		t.Fatal(err)
+	}
+	before := s.read()
+	for _, err := range []error{s.load().Protect(initial, program, Options{}), s.load().Protect(stale, program, Options{}), s.load().Unprotect(stale)} {
+		if !errors.Is(err, ErrChanged) || s.read() != before {
+			t.Fatal("stale edit", err)
+		}
+	}
+	s.write(file, strings.TrimSuffix(strings.TrimSpace(shared), "}")+",\"projects\":false}")
+	if c := s.server("shop", Shared); c.CanProtect() || !c.Copied {
+		t.Fatal("used partial shared file")
 	}
 }

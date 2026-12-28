@@ -170,14 +170,14 @@ func (p *Page) Choose(ctx context.Context, l List) (Choice, error) {
 func (l *List) open(pick Pick) bool {
 	for _, g := range l.Groups {
 		for _, r := range g.Rows {
-			if same(r.ID, pick.Row) {
-				return r.Decided == "" && same(r.Version, pick.Version)
+			if same(r.ID, pick.Row) && same(r.Version, pick.Version) {
+				return r.Decided == ""
 			}
 		}
 	}
 	for _, r := range l.Uses {
-		if same(r.ID, pick.Row) {
-			return r.Look != "" && r.Decided == "" && same(r.Version, pick.Version)
+		if same(r.ID, pick.Row) && same(r.Version, pick.Version) {
+			return r.Look != "" && r.Decided == ""
 		}
 	}
 	return false

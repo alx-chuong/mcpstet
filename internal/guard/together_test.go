@@ -115,6 +115,9 @@ func TestSaveIsTriedAgain(t *testing.T) {
 	home(t)
 	approve(t, "", def("a", "one"), def("b", "two"))
 	lock := filepath.Join(folder(t), lockFile)
+	if err := os.Remove(lock); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Mkdir(lock, 0o700); err != nil {
 		t.Fatal(err)
 	}
@@ -285,6 +288,9 @@ func TestReviewKeepsNewFreeze(t *testing.T) {
 func TestFreezeIsSavedWithoutLock(t *testing.T) {
 	home(t)
 	approve(t, "", def("a", "one"))
+	if err := os.Remove(filepath.Join(folder(t), lockFile)); err != nil {
+		t.Fatal(err)
+	}
 	if err := os.Mkdir(filepath.Join(folder(t), lockFile), 0o700); err != nil {
 		t.Fatal(err)
 	}

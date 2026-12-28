@@ -63,6 +63,8 @@ command line or the report format; the baseline format changes only with a new
 
 ### Changed
 
+- Direct audits omit the empty approval field from each item sent to Claude Code.
+  The MCP descriptions for status and changes are shorter. Guard checks still include the approved version.
 - In the terminal, `snapshot`, `approve` and the guard ask on one screen. It says what each tool can newly do, such as
   new inputs and looser rules, lists risk findings first, and opens a tool in full when
   you type its number. Tools with exactly the same change are listed together. A tool
@@ -79,6 +81,14 @@ command line or the report format; the baseline format changes only with a new
   renamed, and the Windows version resource names `alx-chuong` as the publisher.
 
 ### Fixed
+
+- Isolated the Windows demo recorder from personal settings and commands. The build checks the page and narration against the current evaluation.
+- Kept Claude Code project settings private during setup, refused incomplete shared files and stale edits, and serialized approval writes. Existing protections can take opt-outs without another review. Repairs retain them.
+- Skipped background npm lookups for inline environment overrides. Temporary cleanup now touches only the current run's own folders.
+- Bounded waiting client messages and local list reads, released Windows job handles and kept distinct numeric request IDs separate. Browser reviews open the selected version even after an earlier decision.
+- Reported actual audit coverage separately from prior answers, kept distinct explanations separate and suppressed server diagnostics that may contain arguments.
+- Both export scripts require Python 3.9+ and `export_replies.py`. They verify both replies before replacing a file.
+- Protected evaluation answers during sample creation and navigation. The simple attack target counts only cases reaching the check.
 
 - `diff --json` and `verify --json` no longer take minutes when much of a large list changed.
 

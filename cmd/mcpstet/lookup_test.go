@@ -313,7 +313,7 @@ func TestNPMGetsNoVariableOfTheServer(t *testing.T) {
 	} {
 		t.Setenv(name, value)
 	}
-	// What a killed session left is removed, but not what may be in use.
+	// A name and age do not establish ownership of a temporary folder.
 	tmp := t.TempDir()
 	for _, name := range []string{"TMP", "TEMP", "TMPDIR"} {
 		t.Setenv(name, tmp)
@@ -329,7 +329,7 @@ func TestNPMGetsNoVariableOfTheServer(t *testing.T) {
 		}
 	}
 	r.ask()
-	if left, _ := filepath.Glob(filepath.Join(tmp, "*")); len(left) != 2 {
+	if left, _ := filepath.Glob(filepath.Join(tmp, "*")); len(left) != 3 {
 		t.Error(left)
 	}
 	asked := r.asked()
@@ -708,4 +708,10 @@ func TestReviewKeepsWhatNPMSaid(t *testing.T) {
 	if s := r.saved(); s.Fixed != nil || s.Known != nil {
 		t.Errorf("%+v", s)
 	}
+}
+
+func TestOptOutAlreadyProtected(t *testing.T) {
+	r := protected(t, "npx tickets-mcp", rel{"1.1.0", 60 * days})
+	r.expect(0, r.guard([]string{"y"}, "on", "--no-lookup"), "Updated tickets")
+	r.asksNothing()
 }

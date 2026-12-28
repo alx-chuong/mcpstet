@@ -251,3 +251,10 @@ func TestPickAboutTheCheck(t *testing.T) {
 		t.Error(got)
 	}
 }
+
+func TestOpenNewVersionAfterDecision(t *testing.T) {
+	l := List{Groups: []Group{{Rows: []Row{{ID: "x", Version: "old", Decided: "done"}, {ID: "x", Version: "new"}}}}}
+	if !l.open(Pick{Row: "x", Version: "new"}) || l.open(Pick{Row: "x", Version: "old"}) {
+		t.Fatal("wrong version opened")
+	}
+}

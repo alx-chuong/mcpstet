@@ -75,6 +75,8 @@ type Server struct {
 	// does not read it.
 	EnvFile string
 
+	private     map[string]jsontext.Value
+	prior       Options
 	raw         jsontext.Value
 	fingerprint string
 	app         App
@@ -142,7 +144,11 @@ func (p Place) load(cwd string) (*Settings, error) {
 			s.Agent = a
 			continue
 		}
-		s.add(s.server(name, scope, "", doc.MCPServers[name]))
+		server := s.server(name, scope, "", doc.MCPServers[name])
+		if p.shared && (p.App == ClaudeCode || strings.EqualFold(filepath.Base(s.File), sharedFile)) {
+			server.Reason = "run mcpstet guard on from the project without --config to protect a private copy"
+		}
+		s.add(server)
 	}
 	if p.own {
 		s.projects(doc.Projects)
@@ -216,19 +222,64 @@ func (s *Settings) projects(known map[string]project) {
 			s.add(Server{Name: sharedFile, Scope: Shared, Project: folders[0], Reason: "MCPstet cannot read this file"})
 		}
 		for _, name := range sortedKeys(shared) {
-			s.add(s.shared(name, folders, shared[name], copies[name], own[name], known, key == fold(root), main))
+			server := s.shared(name, folders, shared[name], copies[name], own[name], known, key == fold(root), main)
+			server.remember(folders, known, copies[name])
+			s.add(server)
 			delete(copies, name)
 		}
 		for _, name := range sortedKeys(copies) {
 			// The shared entry is gone. The copy still runs.
 			server := copies[name][0]
+			server.remember(folders, known, copies[name])
 			server.Scope, server.Copied = Shared, true
-			if err == nil {
+			if err != nil {
+				server.Reason = "cannot read .mcp.json; guard off removes your private copy"
+			} else {
 				server.Reason = "it is no longer in " + sharedFile + ", but your private copy still runs; guard off removes it"
 			}
 			s.add(server)
 		}
 	}
+}
+
+// Capture every spelling before review, including any user-owned override.
+func (s *Server) remember(folders []string, known map[string]project, copies []Server) {
+	s.private = make(map[string]jsontext.Value)
+	for _, folder := range folders {
+		if raw := known[folder].MCPServers[s.Name]; raw != nil {
+			s.private[folder] = raw
+		}
+	}
+	for _, c := range copies {
+		s.prior = c.Guard.Options.With(s.prior)
+	}
+}
+
+// With preserves opt-outs from either set.
+func (o Options) With(other Options) Options {
+	return Options{Quiet: o.Quiet || other.Quiet, NoLookup: o.NoLookup || other.NoLookup}
+}
+
+// NeedsOptions checks each wrapper separately when path spellings disagree.
+func (s Server) NeedsOptions(requested Options) bool {
+	missing := func(g *Guarded) bool { return g != nil && requested.With(g.Options) != g.Options }
+	if missing(s.Guard) {
+		return true
+	}
+	for _, raw := range s.private {
+		if _, g, _ := readEntry(raw); g != nil && g.Shared != "" && missing(g) {
+			return true
+		}
+	}
+	return false
+}
+
+// PreviousOptions includes private copies even when path coverage is incomplete.
+func (s Server) PreviousOptions() Options {
+	if s.Guard != nil {
+		return s.prior.With(s.Guard.Options)
+	}
+	return s.prior
 }
 
 // shared describes a server in .mcp.json together with its private copies.
@@ -334,7 +385,10 @@ func (s Server) Launch() (command, env []string, dir string, err error) {
 // Protect puts the guard in front of a server. The entry must still be the one
 // that Load returned.
 func (s *Settings) Protect(server Server, program string, options Options) error {
-	g := Guarded{Program: program, ID: server.ID, Options: options}
+	if !server.CanProtect() {
+		return errors.New(server.Reason)
+	}
+	g := Guarded{Program: program, ID: server.ID, Options: options.With(server.PreviousOptions())}
 	if server.Scope != Shared {
 		return s.edit(server, func(data []byte, path []string) ([]byte, error) {
 			return change(data, path, server, func(raw []byte) ([]byte, error) {
@@ -369,6 +423,33 @@ func (s *Settings) Protect(server Server, program string, options Options) error
 			return data, err // or the user's own entry
 		}
 		return put(data, entry, path...)
+	})
+}
+
+// Restrict adds opt-outs to existing wrappers without replacing private settings.
+func (s *Settings) Restrict(server Server, options Options) error {
+	if server.Guard == nil || !server.CanProtect() {
+		return ErrChanged
+	}
+	return s.edit(server, func(data []byte, path []string) ([]byte, error) {
+		if server.Scope == Shared {
+			server.raw = server.private[path[1]]
+			if server.raw == nil || !isCopy(server.raw) {
+				return data, nil
+			}
+		}
+		return change(data, path, server, func(raw []byte) ([]byte, error) {
+			_, g, _ := readEntry(raw)
+			if g == nil {
+				return nil, ErrChanged
+			}
+			entry, err := unwrap(raw)
+			if err != nil {
+				return nil, err
+			}
+			g.Options = g.Options.With(options)
+			return wrap(entry, *g)
+		})
 	})
 }
 
@@ -563,6 +644,24 @@ func (s *Settings) edit(server Server, change func(data []byte, path []string) (
 	if err != nil {
 		return err
 	}
+	if server.Scope == Shared {
+		matched := 0
+		for _, path := range paths {
+			at, ok, err := jsonedit.Find(before, path...)
+			if err != nil {
+				return err
+			}
+			if ok {
+				if !bytes.Equal(at.Of(before), server.private[path[1]]) {
+					return ErrChanged
+				}
+				matched++
+			}
+		}
+		if matched != len(server.private) {
+			return ErrChanged
+		}
+	}
 	after := slices.Clone(before)
 	for _, path := range paths {
 		if after, err = change(after, path); err != nil {
@@ -639,7 +738,10 @@ func readShared(folder string) (map[string]jsontext.Value, error) {
 	}
 	var doc document
 	err = jsonv2.Unmarshal(bytes.TrimPrefix(data, byteOrderMark), &doc)
-	return doc.MCPServers, err
+	if err != nil {
+		return nil, err
+	}
+	return doc.MCPServers, nil
 }
 
 // findProject returns the folder that Claude Code takes as the project: the

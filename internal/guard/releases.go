@@ -231,6 +231,7 @@ func (l Launch) limit(start release.Start, known []string) string {
 		}
 	}
 	take(start.Limit)
+	env = append(slices.Clone(env), release.InlineEnv(l.Command)...)
 	for _, variable := range env {
 		take(start.LimitOf(variable))
 	}

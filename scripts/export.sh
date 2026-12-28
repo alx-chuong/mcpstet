@@ -1,6 +1,6 @@
 #!/bin/sh
 # Save an MCP server's initialize and tools/list responses for MCPstet.
-# This script starts or contacts the server; MCPstet itself never does.
+# Requires Python 3.9+ and export_replies.py beside this script.
 # See docs/EXPORT.md.
 set -u
 
@@ -20,7 +20,7 @@ Options:
   -H HEADER    an HTTP header, such as -H "Authorization: Bearer $TOKEN".
                Repeat it for more headers.
 
-The file holds exactly what the server sent. It is written only when the
+The file holds both JSON replies without event framing. It is written only when the
 server answered both requests.
 EOF
 }
@@ -63,9 +63,16 @@ initialize='{"jsonrpc":"2.0","id":1,"method":"initialize","params":{"protocolVer
 initialized='{"jsonrpc":"2.0","method":"notifications/initialized"}'
 list='{"jsonrpc":"2.0","id":2,"method":"tools/list"}'
 
-# answered reports whether the server's output holds the response to id $1.
+helper=$(dirname "$0")/export_replies.py
+[ -r "$helper" ] || fail "export_replies.py is missing"
+for python in python3 python; do
+  "$python" -I -c 'import sys; sys.exit(sys.version_info < (3, 9))' 2>/dev/null && break
+  python=
+done
+[ -n "$python" ] || fail "Python 3.9 or later is required"
+
 answered() {
-  grep -q '^[[:space:]]*{.*"id"[[:space:]]*:[[:space:]]*'"$1"'[[:space:]]*[,}]' "$tmp/raw"
+  "$python" -I "$helper" stdio "$tmp/raw" "$tmp/export"
 }
 
 from_command() {
@@ -81,8 +88,10 @@ from_command() {
   deadline=$(( $(date +%s) + timeout ))
   status=
   while [ -z "$status" ]; do
-    if answered 1 && answered 2; then
+    if answered; then
       status=ok
+    elif [ "$?" -ne 1 ]; then
+      status=invalid
     elif ! kill -0 "$pid" 2>/dev/null; then
       status=exited
     elif [ "$(date +%s)" -ge "$deadline" ]; then
@@ -100,25 +109,10 @@ from_command() {
   pid=
 
   case $status in
-    exited)
-      answered 1 && answered 2 && status=ok
-      if [ "$status" != ok ]; then
-        printf 'export.sh: the server stopped before it answered both requests\n' >&2
-        if [ -s "$tmp/stderr" ]; then
-          printf 'Its last messages:\n' >&2
-          tail -n 20 "$tmp/stderr" >&2
-        fi
-        exit 1
-      fi
-      ;;
-    timeout)
-      missing=
-      answered 1 || missing="initialize"
-      answered 2 || missing="${missing:+$missing and }tools/list"
-      fail "no answer to $missing after $timeout seconds; raise -t if the server needs longer to start"
-      ;;
+    timeout) fail "incomplete replies after $timeout seconds" ;;
+    invalid) fail "invalid server reply" ;;
   esac
-  grep '^[[:space:]]*{.*"id"[[:space:]]*:[[:space:]]*[12][[:space:]]*[,}]' "$tmp/raw" > "$tmp/export"
+  answered || fail "the server stopped without two valid replies"
 }
 
 post() {
@@ -136,10 +130,13 @@ from_url() {
   [ $# -eq 1 ] || fail "give one URL, or -- before a command"
   command -v curl > /dev/null || fail "curl is needed for a server at an HTTP address"
   session=
-  post "$initialize" > "$tmp/export" || fail "the initialize request failed; see curl's message above"
+  post "$initialize" > "$tmp/raw" || fail "the initialize request failed; see curl's message above"
+  "$python" -I "$helper" 1 "$tmp/raw" "$tmp/export" || fail "missing or invalid initialize reply"
   session=$(grep -i '^mcp-session-id:' "$tmp/response-headers" | cut -d: -f2- | tr -d ' \r')
   post "$initialized" > /dev/null || fail "the notifications/initialized request failed; see curl's message above"
-  post "$list" >> "$tmp/export" || fail "the tools/list request failed; see curl's message above"
+  post "$list" > "$tmp/raw" || fail "the tools/list request failed; see curl's message above"
+  "$python" -I "$helper" 2 "$tmp/raw" "$tmp/tools" || fail "missing or invalid tools/list reply"
+  cat "$tmp/tools" >> "$tmp/export" || fail "cannot combine replies"
 }
 
 case ${1:-} in

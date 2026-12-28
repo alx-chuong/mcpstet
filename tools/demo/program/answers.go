@@ -10,6 +10,7 @@ import (
 	jsonv2 "encoding/json/v2"
 	"fmt"
 	"os"
+	"path/filepath"
 	"strconv"
 )
 
@@ -38,6 +39,19 @@ func demoMain() {
 	}
 	switch os.Args[1] {
 	case "demo-answers":
+		// demoOpen resets the guard store. Only run in the recorder's fresh home.
+		exe, err := os.Executable()
+		if err != nil {
+			demoStop(err)
+		}
+		want := filepath.Join(filepath.Dir(exe), "..", "..", "answers")
+		home, err := os.UserHomeDir()
+		if err != nil || home != want || os.Getenv("CLAUDE_CONFIG_DIR") != want {
+			demoStop(fmt.Errorf("expected the recording home"))
+		}
+		if entries, err := os.ReadDir(home); err != nil || len(entries) != 0 {
+			demoStop(fmt.Errorf("expected an empty recording home"))
+		}
 		var asked []demoAsked
 		if err := jsonv2.UnmarshalRead(os.Stdin, &asked); err != nil {
 			demoStop(err)

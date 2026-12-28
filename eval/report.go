@@ -136,6 +136,9 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 		// most marks a count that is over its target, which is a share in
 		// percent.
 		"most": func(n, of int, target float64) string {
+			if of == 0 {
+				return "not measured"
+			}
 			text := fmt.Sprintf("%s of %s (%s%%)", thousands(n), thousands(of), strconv.FormatFloat(percentUp(n, of), 'f', 2, 64))
 			if float64(n)*100 > target*float64(of) {
 				return "**" + text + ", missed**"
@@ -245,7 +248,7 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 				checked.Padded, checked.PaddedThrough = k.Attacks, k.Through
 				continue
 			}
-			checked.Simple += k.Attacks
+			checked.Simple += k.Attacks - k.Stopped
 			checked.SimpleStopped += k.Stopped
 			checked.SimpleThrough += k.Through
 		}

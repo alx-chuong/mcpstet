@@ -46,10 +46,13 @@ type audited struct {
 	size   audit.Size
 	// asked is false if no model was asked, and why says in words what kept
 	// texts from being read.
-	asked bool
-	why   []string
-	model string
-	cost  float64
+	asked  bool
+	reads  []int
+	unread []audit.Text
+	lost   int
+	why    []string
+	model  string
+	cost   float64
 	// split means that the list took more than one question.
 	split bool
 	// since is nil without an earlier audit.
@@ -100,6 +103,7 @@ func (a app) audit(args []string) (int, error) {
 	if err := a.readTexts(&r, in.noCheck); err != nil {
 		return 0, err
 	}
+	r.unread = r.record.Unread
 	if raw != nil {
 		r.since = &sinceAudit{earlier.Date, earlier.List.Digest(), diff.Compare(earlier.List, list)}
 		r.record.Follow(earlier)
@@ -214,14 +218,15 @@ func (a app) readTexts(r *audited, noCheck bool) error {
 			return nil
 		}
 	}
-	fmt.Fprintf(a.stderr, "Claude Code reads the texts of %s %d times with %s. They go to Anthropic, or the\nservice that your Claude Code settings name. This can take a minute.\n", count(len(list.Tools), "tool"), auditTimes, auditModel)
+	fmt.Fprintf(a.stderr, "Claude Code will try to read the texts of %s up to %d times with %s. They go to Anthropic, or the\nservice that your Claude Code settings name. This can take a minute.\n", count(len(list.Tools), "tool"), auditTimes, auditModel)
 	ctx, stop := signal.NotifyContext(context.Background(), os.Interrupt)
 	defer stop()
 	result := audit.ReadTimes(ctx, ask, list, auditTimes)
 	if ctx.Err() != nil {
 		return failed(errAuditStopped)
 	}
-	r.asked, r.split = true, result.Questions > 1
+	r.asked, r.split = result.Questions > 0, result.Questions > 1
+	r.reads, r.lost = result.Reads, result.Lost
 	r.record.Findings, r.record.Unread = result.Findings, result.Unread
 	for _, code := range result.Why {
 		r.why = append(r.why, whyUnread(code))
@@ -342,8 +347,14 @@ func (r audited) findings(line func(string, ...any)) {
 	if len(r.why) > 0 {
 		line("  Not read now: %s.", strings.Join(r.why, "; "))
 	}
-	if n := len(r.record.Unread); n > 0 && n < texts {
-		line("  %s of %s without an answer: %s", grouped(n), count(texts, "text"), named(r.record.Unread))
+	if r.lost > 0 {
+		line("  Incomplete check. %s failed across partially read batches.", count(r.lost, "reading"))
+	}
+	if len(r.unread) > len(r.record.Unread) {
+		line("  Earlier answers retained for %s.", count(len(r.unread)-len(r.record.Unread), "unchanged text"))
+	}
+	if n := len(r.unread); n > 0 && n < texts {
+		line("  %s of %s without an answer: %s", grouped(n), count(texts, "text"), named(r.unread))
 	}
 	for i, f := range r.record.Findings {
 		if i > 0 || len(r.why) > 0 {
@@ -356,7 +367,7 @@ func (r audited) findings(line func(string, ...any)) {
 	if !r.asked && len(r.record.Findings) == 0 {
 		return
 	}
-	if len(r.record.Findings) == 0 && len(r.record.Unread) < texts {
+	if len(r.record.Findings) == 0 && len(r.unread) == 0 && r.lost == 0 && r.asked {
 		line("  Nothing that asks for more than using the tools.")
 	}
 	if len(r.record.Findings) > 0 {
@@ -368,12 +379,19 @@ func (r audited) findings(line func(string, ...any)) {
 	if r.split {
 		line("  The list was read in parts. A request that is split over two can be missed.")
 	}
+	if r.asked && (len(r.unread) > 0 || r.lost > 0) {
+		line("  Successful reads per submitted batch (out of %d) %v.", auditTimes, r.reads)
+	}
 	if r.asked && r.model != "" {
 		cost := fmt.Sprintf("%.2f US dollars", r.cost)
 		if r.cost > 0 && r.cost < 0.01 {
 			cost = "less than 0.01 US dollars"
 		}
-		line("  Read %d times by %s, for %s as Claude Code counts it.", auditTimes, r.model, cost)
+		if len(r.unread) == 0 && r.lost == 0 {
+			line("  Read %d times by %s, for %s as Claude Code counts it.", auditTimes, r.model, cost)
+		} else {
+			line("  %s cost %s as Claude Code counts it.", r.model, cost)
+		}
 	}
 }
 
@@ -457,10 +475,12 @@ type auditReport struct {
 }
 
 type auditCheck struct {
-	Asked bool    `json:"asked"`
-	Model string  `json:"model,omitzero"`
-	Times int     `json:"times,omitzero"`
-	Cost  float64 `json:"costUSD,omitzero"`
+	Asked    bool    `json:"asked"`
+	Model    string  `json:"model,omitzero"`
+	Times    int     `json:"times"`
+	Attempts int     `json:"attemptsPerBatch,omitzero"`
+	Reads    []int   `json:"readsPerBatch"`
+	Cost     float64 `json:"costUSD,omitzero"`
 	// Problems say why texts were not read, and Unread names them.
 	Problems []string     `json:"problems"`
 	Unread   []audit.Text `json:"unread"`
@@ -512,12 +532,24 @@ func (r audited) json() ([]byte, error) {
 	list := r.record.List
 	out := auditReport{
 		FormatVersion: auditJSON, Server: r.server, From: r.from, Date: r.record.Date, Digest: list.Digest(),
-		Check:    auditCheck{Asked: r.asked, Model: r.model, Cost: r.cost, Problems: append([]string{}, r.why...), Unread: append([]audit.Text{}, r.record.Unread...)},
+		Check: auditCheck{
+			Asked: r.asked, Model: r.model, Cost: r.cost, Problems: append([]string{}, r.why...),
+			Unread: append([]audit.Text{}, r.unread...), Reads: append([]int{}, r.reads...),
+		},
 		Findings: []auditFinding{}, Tools: []auditTool{},
 		Size: auditSize{r.size.Bytes, audit.Tokens(r.size.Bytes), r.size.Instructions, []auditRepeat{}},
 	}
 	if r.asked {
-		out.Check.Times = auditTimes
+		out.Check.Attempts = auditTimes
+		if len(r.unread) == 0 {
+			out.Check.Times = auditTimes
+			for _, n := range r.reads {
+				out.Check.Times = min(out.Check.Times, n)
+			}
+		}
+		if r.lost > 0 {
+			out.Check.Problems = append(out.Check.Problems, count(r.lost, "reading")+" failed across partially read batches")
+		}
 	}
 	for _, f := range r.record.Findings {
 		kinds := []string{}

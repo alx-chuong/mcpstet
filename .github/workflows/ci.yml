@@ -25,6 +25,13 @@ jobs:
           go-version-file: go.mod
       - run: go vet ./...
       - run: go test ./...
+      - name: Export from local fixtures
+        run: python scripts/test_export.py
+      - name: Record and verify demo evidence
+        if: runner.os == 'Windows'
+        env:
+          CLAUDE_CONFIG_DIR: ${{ runner.temp }}/unused-claude-config
+        run: node tools/demo/record.mjs && node tools/demo/build.mjs
 
   checks:
     runs-on: ubuntu-latest

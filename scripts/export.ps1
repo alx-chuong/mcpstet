@@ -3,9 +3,9 @@
 Save an MCP server's tool list and instructions for MCPstet.
 
 .DESCRIPTION
-Saves the server's initialize and tools/list responses exactly as the server
-sent them. The file is written only when the server answered both requests.
-This script starts or contacts the server; MCPstet itself never does. See
+Saves initialize and tools/list JSON replies without event framing.
+Requires Python 3.9+ and export_replies.py beside this script. The file is written only when the server answered both requests.
+This script starts or contacts the server. See
 docs/EXPORT.md. Works in Windows PowerShell 5.1 and PowerShell 7.
 
 .EXAMPLE
@@ -48,8 +48,19 @@ function Stop-Export([string]$Message) {
     exit 1
 }
 
-function Test-Answer([string]$Text, [int]$Id) {
-    return $Text -match ('^\s*\{.*"id"\s*:\s*' + $Id + '\s*[,}]')
+# Both launchers use the same strict parser. Keep arbitrary JSON off the command line.
+function Read-Replies([string]$Mode, [byte[]]$Data) {
+    $raw = [IO.Path]::GetTempFileName()
+    $result = [IO.Path]::GetTempFileName()
+    try {
+        [IO.File]::WriteAllBytes($raw, $Data)
+        & $python -I $helper $Mode $raw $result
+        if ($LASTEXITCODE -eq 0) { return , [IO.File]::ReadAllBytes($result) }
+        if ($LASTEXITCODE -ne 1) { throw "Invalid server reply" }
+    } finally {
+        [IO.File]::Delete($raw)
+        [IO.File]::Delete($result)
+    }
 }
 
 function Save-FromCommand([string]$CommandLine) {
@@ -89,44 +100,27 @@ function Save-FromCommand([string]$CommandLine) {
     $process.StandardInput.WriteLine($initialized)
     $process.StandardInput.WriteLine($list)
 
-    $answers = @{}
+    $raw = New-Object Text.StringBuilder
     $deadline = [DateTime]::UtcNow.AddSeconds($Timeout)
-    $read = $process.StandardOutput.ReadLineAsync()
-    $ended = $false
-    while ($answers.Count -lt 2 -and [DateTime]::UtcNow -lt $deadline) {
-        if (-not $read.Wait(200)) { continue }
-        $output = $read.Result
-        if ($null -eq $output) { $ended = $true; break }
-        foreach ($id in 1, 2) {
-            if (-not $answers.ContainsKey($id) -and (Test-Answer $output $id)) { $answers[$id] = $output }
-        }
+    try {
         $read = $process.StandardOutput.ReadLineAsync()
-    }
-
-    try { $process.StandardInput.Close() } catch { }
-    if (-not $process.WaitForExit(2000)) {
-        # Stop the whole tree: cmd.exe would leave its child running.
-        & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
-        $process.WaitForExit(2000) | Out-Null
-    }
-
-    if ($answers.Count -lt 2) {
-        if ($ended) {
-            $message = 'the server stopped before it answered both requests'
-            $log = ''
-            if ($errors.Wait(1000)) { $log = $errors.Result.Trim() }
-            if ($log) {
-                $tail = ($log -split "`r?`n" | Select-Object -Last 20) -join [Environment]::NewLine
-                $message += [Environment]::NewLine + 'Its last messages:' + [Environment]::NewLine + $tail
-            }
-            Stop-Export $message
+        while ([DateTime]::UtcNow -lt $deadline) {
+            if (-not $read.Wait(200)) { continue }
+            if ($null -eq $read.Result) { break }
+            [void]$raw.AppendLine($read.Result)
+            $data = Read-Replies stdio ($bytes.GetBytes($raw.ToString()))
+            if ($data) { return , $data }
+            $read = $process.StandardOutput.ReadLineAsync()
         }
-        $missing = @()
-        if (-not $answers.ContainsKey(1)) { $missing += 'initialize' }
-        if (-not $answers.ContainsKey(2)) { $missing += 'tools/list' }
-        Stop-Export "no answer to $($missing -join ' and ') after $Timeout seconds; raise -Timeout if the server needs longer to start"
+        throw "The server did not return both replies before exit or timeout"
+    } finally {
+        try { $process.StandardInput.Close() } catch { }
+        if (-not $process.WaitForExit(2000)) {
+            & taskkill.exe /T /F /PID $process.Id 2>&1 | Out-Null
+            $process.WaitForExit(2000) | Out-Null
+        }
+        $process.Dispose()
     }
-    return , $bytes.GetBytes($answers[1] + "`n" + $answers[2] + "`n")
 }
 
 function Save-FromUrl {
@@ -159,7 +153,12 @@ function Save-FromUrl {
         $values = $null
         if ($response.Headers.TryGetValues('Mcp-Session-Id', [ref]$values)) { $session = @($values)[0] }
         $content = $response.Content.ReadAsByteArrayAsync().GetAwaiter().GetResult()
-        if ($keep) { $saved.Write($content, 0, $content.Length) }
+        if ($keep) {
+            $id = if ($name -eq 'initialize') { 1 } else { 2 }
+            $reply = Read-Replies $id $content
+            if (-not $reply) { Stop-Export "missing $name reply" }
+            $saved.Write($reply, 0, $reply.Length)
+        }
     }
     return , $saved.ToArray()
 }
@@ -169,11 +168,19 @@ if (-not $Url -and -not $Command) {
     Stop-Export "give -Command 'the command that starts the server' or -Url <address>; run Get-Help .\export.ps1 -Detailed"
 }
 
+$helper = Join-Path $PSScriptRoot 'export_replies.py'
+if (-not (Test-Path -LiteralPath $helper)) { Stop-Export 'export_replies.py is missing' }
+$python = $null
+foreach ($candidate in Get-Command python, python3 -CommandType Application -ErrorAction SilentlyContinue) {
+    & $candidate.Source -I -c 'import sys; sys.exit(sys.version_info < (3, 9))'
+    if ($LASTEXITCODE -eq 0) { $python = $candidate.Source; break }
+}
+if (-not $python) { Stop-Export 'Python 3.9 or later is required' }
 $data = if ($Url) { Save-FromUrl } else { Save-FromCommand $Command }
 if ($data.Length -eq 0) { Stop-Export 'the server sent nothing' }
 
 $path = $ExecutionContext.SessionState.Path.GetUnresolvedProviderPathFromPSPath($Out)
-$temporary = "$path.tmp"
+$temporary = "$path.$([IO.Path]::GetRandomFileName()).tmp"
 [IO.File]::WriteAllBytes($temporary, $data)
 Move-Item -LiteralPath $temporary -Destination $path -Force
 [Console]::Error.WriteLine("Saved $Out")

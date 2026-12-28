@@ -49,7 +49,8 @@ Sends your prompt to the vendor
 
 - **A finding is never dropped** because a line is missing. The first version said two things about this that did not fit together.
 - **A quote alone was noise** when the maintainer read 22 of them, so the other lines are there to give it context.
-- **Tools with the same text** are shown once, with their names.
+- **Tools share a finding** only when the quotes, kinds, purpose, explanation, uncertainty,
+  number of readings that flagged them and history status agree.
 
 ## The engine
 
@@ -105,6 +106,21 @@ It can also [read the list from a server itself](one-step.md). It exits 0 when t
 - **Audits are kept apart from baselines,** in `.mcpstet/audits/<name>.json`, with the whole list and its findings. `.mcpstet/<name>.json` stays what `snapshot` and `approve` write. A hash alone could not say what changed.
 - **Without Claude Code,** or if a question fails, parts 2 to 4 are there and part 1 says why it is missing.
 - **Texts go** to the maker of the model that your Claude Code uses, and nowhere else.
+
+### Current coverage
+
+The audit tries three readings per submitted batch. Only a complete run with no
+findings gets the line saying nothing was found. Unchanged texts can retain earlier
+findings even if the current check failed or was skipped.
+
+| JSON field under `check` | Meaning for this run |
+| --- | --- |
+| `asked` | At least one batch was submitted |
+| `attemptsPerBatch` | Requested readings per submitted batch, omitted if none |
+| `readsPerBatch` | Usable readings in submission order, including zeros |
+| `times` | Minimum successful readings across all texts, zero if any were unread or none were submitted |
+| `unread` | Texts with no usable reading, even when earlier answers are retained |
+| `problems` | Reasons for missing readings, including partial failures |
 
 How it was built, where the table above leaves it open:
 
@@ -163,7 +179,7 @@ So the audit reads each list three times with the small model at low effort, and
 
 ## What the run for the report gave
 
-One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5, the `held-out` half. Nobody has judged these findings yet.
+One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5, the `held-out` half. The maintainer judged [52 findings](REPORT.md).
 
 | | Local packages | Remote servers |
 | --- | --- | --- |
@@ -176,7 +192,29 @@ One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5,
 | Marked "not sure" | 56 | 20 |
 | Lists that took more than one question | 4 | 1 |
 
-Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The run took 2,353 questions, a median of 5.6 seconds each, and 4.23 US dollars.
+Every tool got an answer. Of 2,145 readings (715 batches, three readings each), two gave no usable answer where another did.
+With 209 questions for explanations, the report counts 2,354 questions. One answer was used twice, so there were 2,353 distinct saved answers.
+The recorded median was 5.6 seconds and the reported cost was 4.23 US dollars.
+
+### Offline comparison on 2026-12-28
+
+Replaying the original questions with the saved answers reproduced all question keys.
+The current grouping rules split findings on two lists, giving 429 findings instead of the original 425.
+The published counts and human judgments still refer to the original groups.
+
+The sizes below count UTF-8 bytes of the prompt, trimmed schema and JSON question each time they are used.
+They exclude Claude Code overhead and model output. No new answers were generated.
+
+- **Readings.** Omitting `,"approved":null` from 10,780 tools across three readings and removing
+  ` "approved" is null.` from each prompt saves 560,340 bytes (48,862,743 down to 48,302,403).
+  The audit still splits batches at the original size. Guard comparisons keep the approval field.
+- **Explanations, experiment only.** Keep the quotes and try replacing each full text with an array of
+  excerpts, each quote plus up to 160 characters on either side within its JSON string. Keep the original
+  for missing or ambiguous matches and when excerpts are longer or equal. Replace `the whole "text"`
+  in the prompt with `the full "text" or excerpts in "text" around the quotes`. With unchanged batches,
+  386 of 429 entries shrink (1,072,304 down to 615,294 bytes overall). This affects 46 of the 52 judged
+  findings. Those judgments concern usefulness, not whether an excerpt preserves enough context to explain
+  the request accurately. Keep full texts until a paired accuracy review supports changing them.
 
 ## Steps
 

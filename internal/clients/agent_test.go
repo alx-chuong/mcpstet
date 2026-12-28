@@ -154,7 +154,7 @@ func TestAgentOnlyInYourOwnSettings(t *testing.T) {
 		if err != nil {
 			t.Fatal(err)
 		}
-		if s.Agent != nil || len(s.Servers) != 1 || s.Servers[0].Name != AgentName || s.Servers[0].Reason != "" {
+		if s.Agent != nil || len(s.Servers) != 1 || s.Servers[0].Name != AgentName || s.Servers[0].CanProtect() == (filepath.Base(file) == sharedFile) {
 			t.Errorf("%s: %+v, %+v", file, s.Agent, s.Servers)
 		}
 	}

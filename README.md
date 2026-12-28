@@ -50,13 +50,13 @@ What its texts tell your AI
 - **It shows texts that ask your AI for more than using the tool,** such as [these kinds](docs/audit/steering.md). Then it
   shows each tool, what the server says about deleting, how many tokens (units of text) it all takes, and what repeats.
 - **A finding is not proof of harm,** and many are ordinary product choices. It is there so that you know what you add.
-- **Finding nothing does not show that a server is safe.** Your own Claude Code reads the texts three times with a small
+- **Finding nothing does not show that a server is safe.** Your own Claude Code tries to read the texts three times with a small
   model, which can miss things and does not find the same every time. It reads texts, not code.
 - **The texts go to Anthropic,** or to the service that your Claude Code settings name, and it uses your plan. In a try
   with 33 tools it took 13 seconds and about 1 US cent. `--no-check`, or no Claude Code, leaves out only the findings.
 - **It does not sign in.** For a server that wants that first, [save the tool list](docs/EXPORT.md) and audit the file.
 - **`--name <server>` saves the audit** in `.mcpstet/audits`, and the next one says what changed. It approves nothing.
-  `--json` prints the report for a program. The exit code is 0 also with findings.
+  `--json` shows [current coverage](docs/audit/README.md#current-coverage). Exit 0 means the report was written.
 
 ## What it does with a change
 
@@ -105,7 +105,8 @@ start. If you used `--config <file>`, run it once more with that option. If you 
 `guard on` finds the servers of all three. `--app` limits it to one, and `--config <file>`
 protects the local servers in another file with `mcpServers`.
 
-It never changes a project's `.mcp.json`, which your team shares. You get a private entry with the
+Run `guard on` from the project without `--config` for Claude Code's `.mcp.json`. Direct installation
+into that shared file is refused. You get a private entry with the
 same name, and Claude Code uses that one. Claude Code may then warn that the server is defined in
 two scopes. That is expected: do not remove either one. The guard also leaves a project's shared
 `.cursor/mcp.json` alone and tells you what you can do.
@@ -152,6 +153,11 @@ known, its fix does not wait, if the entry about the hole names the fixed versio
 packages that a server uses are only shown. npm sends the names and versions of the server and of
 those packages, as it also does when it installs them. To leave the question out, use
 `mcpstet guard on --no-lookup`. Then fixes wait too, as they do with `uvx`.
+Inline `env NAME=value` assignments also suppress this background lookup.
+
+Without server names, `guard on --no-lookup` and `guard on --no-notify` offer to update
+already protected servers without restarting them or changing approvals. Restart the app
+for the settings to take effect. Both choices survive repairs until `guard off`.
 
 ## How well it works
 
@@ -248,7 +254,8 @@ go install ./cmd/mcpstet
 
 ### Save and compare a list
 
-First save the server's tool list to a file. The scripts in this repository do it, and
+First save the server's tool list to a file. The scripts need Python 3.9 or later
+and `export_replies.py` in the same directory.
 [docs/EXPORT.md](docs/EXPORT.md) explains them and what each method can miss:
 
 ```sh
@@ -481,8 +488,8 @@ same.
 ### Notice when a server changes
 
 To find out when the live server changes, export it again on a schedule and verify
-the fresh copy. Copy `scripts/export.sh` into your repository first, here as
-`tools/export.sh`, so the job does not download code:
+the fresh copy. Copy `scripts/export.sh` and `scripts/export_replies.py` into
+`tools/` in your repository first. The example uses Python 3.9 or later on the runner.
 
 ```yaml
 name: MCP drift

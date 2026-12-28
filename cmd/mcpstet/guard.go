@@ -58,6 +58,8 @@ Options:
   --no-notify          Do not send desktop notifications (on)
   --no-lookup          Do not let npm ask its registry about new versions and
                        security holes (on)
+  With no names, either opt-out also updates existing guards after confirmation.
+  For Claude Code's .mcp.json, run guard on in the project without --config.
   --seen               Review the tools that one server showed only in its
                        results (review)
   --all                Every protected server (off)
@@ -280,7 +282,8 @@ func (a app) guardOn(c computer, in guardInput) (int, error) {
 	if a.noneFound(c) {
 		return code, nil
 	}
-	var chosen, left []configured
+	var chosen, left, updates []configured
+	requested := clients.Options{Quiet: in.quiet, NoLookup: in.noLookup}
 	if len(in.servers) > 0 {
 		if chosen, err = pick(c.servers(), in.servers, clients.Server.CanProtect); err != nil {
 			return 0, invalid(err)
@@ -290,9 +293,28 @@ func (a app) guardOn(c computer, in guardInput) (int, error) {
 			switch {
 			case s.CanProtect() && (s.Guard == nil || s.Reason != "" || !exists(s.Guard.Program)):
 				chosen = append(chosen, s)
+			case s.CanProtect() && s.Guard != nil && s.NeedsOptions(requested):
+				updates = append(updates, s)
 			case s.Guard == nil:
 				left = append(left, s)
 			}
+		}
+	}
+	if len(updates) > 0 {
+		a.say("Apply the requested opt-outs to these protected servers without starting them or changing approvals?\n")
+		a.sayServers(c, updates, true)
+		if err := a.goOn("stopped; no settings were changed"); err != nil {
+			return 0, err
+		}
+		for _, s := range updates {
+			if err := s.from.Restrict(s.Server, requested); err != nil {
+				return 0, failed(err)
+			}
+			a.say("Updated %s. %s\n", display.Line(s.Name), restart(s.from.App))
+		}
+		if len(chosen) == 0 {
+			a.notCovered(left)
+			return code, nil
 		}
 	}
 	if len(chosen) == 0 {
@@ -595,11 +617,7 @@ func (a app) protect(s configured, read *reading, program string, in guardInput,
 			return failed(err)
 		}
 	}
-	options := clients.Options{Quiet: in.quiet, NoLookup: in.noLookup}
-	if s.Guard != nil {
-		// What the user chose before stays. This also runs after an update.
-		options.Quiet, options.NoLookup = options.Quiet || s.Guard.Quiet, options.NoLookup || s.Guard.NoLookup
-	}
+	options := s.PreviousOptions().With(clients.Options{Quiet: in.quiet, NoLookup: in.noLookup})
 	if err := s.from.Protect(s.Server, program, options); err != nil {
 		return failed(fmt.Errorf("the tools are approved, but the guard is not in front yet: %w; run mcpstet guard on again", err))
 	}
@@ -742,7 +760,7 @@ type newVersions struct {
 func newVersionsOf(s configured) newVersions {
 	// A variable that is missing here does not matter for this.
 	command, env, dir, _ := s.Launch()
-	v := newVersions{start: release.Read(command), noLookup: s.Guard != nil && s.Guard.NoLookup}
+	v := newVersions{start: release.Read(command), noLookup: s.PreviousOptions().NoLookup}
 	if !v.start.Dated() {
 		return v
 	}

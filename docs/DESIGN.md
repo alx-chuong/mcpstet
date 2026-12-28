@@ -10,7 +10,7 @@ Other tools already detect drift in MCP servers. This one competes on the review
 
 - The diff shows the changed words, even deep inside a large schema.
 - Hidden characters are always made visible.
-- `snapshot`, `verify`, `diff` and `approve` never start or contact a server. Only [`mcpstet guard`](DESIGN-GUARD.md), added after v0.1, does.
+- `snapshot`, `verify`, `diff` and `approve` never start or contact a server. Later versions add [local guarding](DESIGN-GUARD.md) and [direct audits](audit/one-step.md).
 
 This is the third draft. It applies the [design review](DESIGN-REVIEW.md) and what building v0.1 taught us.
 
@@ -46,7 +46,7 @@ Expected exit codes after confirming both writes are 0, 0, 1, 0, 0. The diff sho
 
 ## Getting an export
 
-MCPstet does not create the export. [EXPORT.md](EXPORT.md) has two scripts that do, `scripts/export.sh` and `scripts/export.ps1`, the raw-response recipes they automate, and the official MCP Inspector. The scripts start or contact the server, so they are separate from the commands described here, which never do.
+MCPstet does not create the export. [EXPORT.md](EXPORT.md) has two scripts that do, `scripts/export.sh` and `scripts/export.ps1`, the raw-response recipes they automate, and the official MCP Inspector. The scripts require Python 3.9+ and `export_replies.py` to validate the two responses. They start or contact the server, so they are separate from the commands described here, which never do.
 
 The raw response is the recommended one. Testing Inspector 2.19.0 and 2.20.0 showed that it silently drops tools that fail its schema check and removes fields it does not know. MCPstet cannot see what is missing from the file. The raw recipes also keep the `initialize` response, which holds the [server instructions](#server-instructions).
 
@@ -347,7 +347,7 @@ Still not checked: prompts, resources, `serverInfo` and capabilities.
 | `internal/words` | Word by word comparison of two texts. No I/O |
 | `internal/risk` | Fixed patterns for dangerous text |
 | `internal/ability` | What a new or changed tool can newly do, by fixed rules. No I/O |
-| `internal/page` | The review in the browser, served to this computer only. The only package that uses the network |
+| `internal/page` | The review in the browser, served to this computer only. The only network package in v0.1. Later versions also use `internal/remote` for direct audits |
 | `internal/demo` | The made-up server and its changes, for `mcpstet demo` and the project page. No I/O |
 | `cmd/demo-wasm` | The same demo as a program for a web page |
 
@@ -380,7 +380,7 @@ Checked on Windows 11 with Go 1.27.0. The automated tests also pass on Linux and
 Still open:
 
 - [ ] Follow the export recipes from scratch on Linux and macOS.
-- [ ] Run `scripts/export.sh` and `scripts/export.ps1` against real servers. So far they are tested against local test servers: stdio and HTTP, JSON and event streams, a bearer token, a batch-file launcher, a slow start, a crash and a server that never answers. PowerShell 7 is untested.
+- [ ] Run `scripts/export.sh` and `scripts/export.ps1` against real servers. So far they are tested against local test servers: stdio and HTTP, JSON and event streams, a bearer token, a batch-file launcher, a slow start, a crash and a server that never answers. The validation fixtures run in Git Bash, Windows PowerShell and PowerShell 7.
 - [ ] Run a pull request that changes the export and baseline together. The check passes and code-owner review is still required.
 - [x] Publish a tagged binary with checksums.
 - [ ] Record a 60-second demo showing a failed check, the exact changed words and a deliberate approval.

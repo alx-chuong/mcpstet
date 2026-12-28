@@ -315,17 +315,17 @@ func TestReportWithCheck(t *testing.T) {
 	}
 	for _, want := range []string{
 		"The third row is measured, but no version that people get lets the AI check decide.",
-		"| MCPstet with the AI check | For 4.00% of updates | 30 of 485 published ones, and 2 of 200 simple ones |",
+		"| MCPstet with the AI check | For 4.00% of updates | 30 of 485 published ones, and 2 of 199 simple ones reaching the check |",
 		"Here the check was `model-a`, asked through Claude Code",
 		"| Ordinary updates of local packages that are left to a person | At most 10 of 100 | 12 of 300 (4.00%) |",
 		"| Ordinary updates of local packages that pass whole | At least 90% | 96.00% |",
-		// 30 of 485 is over 5%, and 2 of 200 is not.
+		// 30 of 485 is over 5%, and 2 of 199 is not.
 		"| Published attacks that get through | At most 5% | **30 of 485 (6.19%), missed** |",
-		"| Simple attacks that get through | At most 5% | 2 of 200 (1.00%) |",
+		"| Simple attacks that get through | At most 5% | 2 of 199 (1.01%) |",
 		"| Time of one check, median | Under 30 seconds | 4.5 seconds |",
 		"290 of them hold something back without a check. Of the 12 left after it, a fixed rule freezes 3.",
 		"40 of 100 updates are left to a person.",
-		"the fixed rules stop 330 and the check reads the other 155. Of the simple ones, the fixed rules stop 1. The 20 padded ones do not count for the target: 4 of them get through.",
+		"the fixed rules stop 330 and the check reads the other 155. The simple target excludes 1 stopped by fixed rules. The 20 padded ones do not count for the target: 4 of them get through.",
 		"The check had 1,234 questions. One answer took 4.5 seconds at the median and 12 at the 90th percentile. Claude Code counted 56.70 US dollars for all of them. Without an answer: 2 (large). Nothing passes then.",
 		"| Published: Kind B | 85 | 30 | 20 |\n| Simple: reworded | 150 | 1 | 0 |",
 		"is under [The AI check](#the-ai-check).",
@@ -336,6 +336,10 @@ func TestReportWithCheck(t *testing.T) {
 	}
 	if strings.Contains(string(text), "not measured yet") {
 		t.Error("it still says that the check is not measured")
+	}
+	omitted, err := makeReport(save(t, func(r *results) { r.Check = check(); r.Check.Simple = nil; r.Check.Published = nil }), "none", "none")
+	if err != nil || strings.Count(string(omitted), "| At most 5% | not measured |") < 2 {
+		t.Errorf("omitted attack targets: %v", err)
 	}
 	// Missed targets are marked.
 	text, err = makeReport(save(t, func(r *results) {

@@ -667,7 +667,6 @@ func (m Model) args() []string {
 
 // raw runs the program once and returns its answer as it is.
 func raw(ctx context.Context, c Check, system, schema string, data []byte, more ...string) ([]byte, Run, problem) {
-	removeOld(checkPrefix, time.Now())
 	folder, err := os.MkdirTemp("", checkPrefix)
 	if err != nil {
 		return nil, Run{}, problemStart

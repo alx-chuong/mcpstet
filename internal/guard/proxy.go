@@ -12,6 +12,7 @@ import (
 	"os"
 	"path/filepath"
 	"sync"
+	"sync/atomic"
 	"time"
 
 	"github.com/alx-chuong/mcpstet/internal/catalog"
@@ -391,20 +392,43 @@ func (s *session) refreshHeld() {
 	}
 }
 
+// Count notifications as well as requests, including the write in progress.
+type inputQueue struct {
+	lines chan []byte
+	bytes atomic.Int64
+}
+
+func (q *inputQueue) offer(line []byte) bool {
+	n := int64(len(line))
+	if q.bytes.Add(n) <= maxMessage+1 {
+		select {
+		case q.lines <- line:
+			return true
+		default:
+		}
+	}
+	q.bytes.Add(-n)
+	return false
+}
+
 // fromClient passes on what the client sends, until it closes its side.
 func (s *session) fromClient() {
 	// A server that reads nothing must not hide that the client is gone, so
 	// writing does not hold up reading.
-	lines := make(chan []byte, maxOpen)
+	q := inputQueue{lines: make(chan []byte, maxOpen)}
 	written := make(chan struct{})
 	go func() {
-		for line := range lines {
-			s.server.in.Write(line)
+		for line := range q.lines {
+			_, err := s.server.in.Write(line)
+			q.bytes.Add(-int64(len(line)))
+			if err != nil {
+				break
+			}
 		}
 		close(written)
 	}()
 	defer func() {
-		close(lines)
+		close(q.lines)
 		select {
 		case <-written:
 			s.server.stop()
@@ -430,8 +454,9 @@ func (s *session) fromClient() {
 			s.note("dropped a message from the client: %v", err)
 			continue
 		}
-		if s.admit(m) {
-			lines <- append(line, '\n')
+		if s.admit(m) && !q.offer(append(line, '\n')) {
+			s.end(errors.New("the server fell behind; too much client input is waiting"))
+			return
 		}
 	}
 }
