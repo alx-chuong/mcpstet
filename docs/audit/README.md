@@ -179,7 +179,7 @@ So the audit reads each list three times with the small model at low effort, and
 
 ## What the run for the report gave
 
-One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5, the `held-out` half. Nobody has judged these findings yet.
+One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5, the `held-out` half. The maintainer judged [52 findings](REPORT.md).
 
 | | Local packages | Remote servers |
 | --- | --- | --- |
@@ -192,7 +192,29 @@ One run on 2026-12-27: `claude-haiku-5-5` at low effort, three readings, seed 5,
 | Marked "not sure" | 56 | 20 |
 | Lists that took more than one question | 4 | 1 |
 
-Every tool got an answer. Of 2,100 readings, 2 gave none where another did. The run took 2,353 questions, a median of 5.6 seconds each, and 4.23 US dollars.
+Every tool got an answer. Of 2,145 readings (715 batches, three readings each), two gave no usable answer where another did.
+With 209 questions for explanations, the report counts 2,354 questions. One answer was used twice, so there were 2,353 distinct saved answers.
+The recorded median was 5.6 seconds and the reported cost was 4.23 US dollars.
+
+### Offline comparison on 2026-12-28
+
+Replaying the original questions with the saved answers reproduced all question keys.
+The current grouping rules split findings on two lists, giving 429 findings instead of the original 425.
+The published counts and human judgments still refer to the original groups.
+
+The sizes below count UTF-8 bytes of the prompt, trimmed schema and JSON question each time they are used.
+They exclude Claude Code overhead and model output. No new answers were generated.
+
+- **Readings.** Omitting `,"approved":null` from 10,780 tools across three readings and removing
+  ` "approved" is null.` from each prompt saves 560,340 bytes (48,862,743 down to 48,302,403).
+  The audit still splits batches at the original size. Guard comparisons keep the approval field.
+- **Explanations, experiment only.** Keep the quotes and try replacing each full text with an array of
+  excerpts, each quote plus up to 160 characters on either side within its JSON string. Keep the original
+  for missing or ambiguous matches and when excerpts are longer or equal. Replace `the whole "text"`
+  in the prompt with `the full "text" or excerpts in "text" around the quotes`. With unchanged batches,
+  386 of 429 entries shrink (1,072,304 down to 615,294 bytes overall). This affects 46 of the 52 judged
+  findings. Those judgments concern usefulness, not whether an excerpt preserves enough context to explain
+  the request accurately. Keep full texts until a paired accuracy review supports changing them.
 
 ## Steps
 

@@ -63,6 +63,8 @@ command line or the report format; the baseline format changes only with a new
 
 ### Changed
 
+- Direct audits omit the empty approval field from each item sent to Claude Code.
+  The MCP descriptions for status and changes are shorter. Guard checks still include the approved version.
 - In the terminal, `snapshot`, `approve` and the guard ask on one screen. It says what each tool can newly do, such as
   new inputs and looser rules, lists risk findings first, and opens a tool in full when
   you type its number. Tools with exactly the same change are listed together. A tool

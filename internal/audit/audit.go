@@ -173,7 +173,7 @@ func ReadTimes(ctx context.Context, ask Asker, list *catalog.Catalog, times int)
 	}
 	for _, part := range parts {
 		q := reviewer.Question{Items: part, Others: others(items, part)}
-		data, err := q.Encode()
+		data, err := q.EncodeAudit()
 		if err != nil {
 			unread(part, "large")
 			continue
@@ -300,6 +300,7 @@ func (f *Finding) describe() {
 // split puts the items into questions that are not too large, in their order.
 // large are those that are too large even alone.
 func split(items []reviewer.Item) (parts [][]reviewer.Item, large []reviewer.Item) {
+	// Keep the original size test so the same texts are still read together.
 	fits := func(part []reviewer.Item) bool {
 		_, err := reviewer.Question{Items: part, Others: others(items, part)}.Encode()
 		return err == nil

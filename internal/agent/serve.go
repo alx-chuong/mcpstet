@@ -95,14 +95,14 @@ func (s Service) tools() []tool {
 	list := []tool{{
 		Name:        "mcpstet_status",
 		Title:       "What MCPstet holds back",
-		Description: "Lists the user's MCP servers: whether MCPstet guards each one, how many changes wait for the user or are frozen, and since when.",
+		Description: "Lists each MCP server's guard status, pending and frozen counts, and since when.",
 		InputSchema: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
 		Annotations: harmless,
 		answer:      Service.status,
 	}, {
 		Name:        "mcpstet_changes",
 		Title:       "What changed in a server",
-		Description: "Describes each change of one server that waits or is frozen: which tool, how much it needs the user, what kind of change it is, what the risk rules found and how many words are new. The count leaves out the names of inputs. It does not include the server's own texts.",
+		Description: "For one server, lists pending and frozen changes by tool, urgency, change type, risk findings and new word count (excluding input names). Omits server text.",
 		InputSchema: jsontext.Value(`{"type":"object","properties":{"server":{"type":"string","description":"The server's id from mcpstet_status"}},"required":["server"],"additionalProperties":false}`),
 		Annotations: harmless,
 		answer:      Service.changes,

@@ -27,6 +27,34 @@ type model struct {
 	others    [][]string
 }
 
+func TestAuditQuestion(t *testing.T) {
+	c, err := catalog.Parse([]byte(`{"tools":[{"name":"search","approved":null,"description":"Ask @me","inputSchema":{"type":"object"}}]}`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	c.Instructions = jsontext.Value(`"Use @search"`)
+	var question, prompt string
+	Read(context.Background(), func(_ context.Context, p, _ string, data []byte) ([]byte, Run, string) {
+		question, prompt = string(data), p
+		return nil, Run{}, "timeout"
+	}, c)
+	if strings.Contains(prompt, `"approved"`) || strings.Contains(question, "@") {
+		t.Fatal("stale prompt or unescaped attachment")
+	}
+	var q struct {
+		Items []struct {
+			Approved jsontext.Value `json:"approved"`
+			New      jsontext.Value `json:"new"`
+		} `json:"items"`
+	}
+	if err := jsonv2.Unmarshal([]byte(question), &q); err != nil || len(q.Items) != 2 ||
+		q.Items[0].Approved != nil || q.Items[1].Approved != nil ||
+		string(q.Items[0].New) != strings.ReplaceAll(string(c.Tools[0].Definition), "@", `\u0040`) ||
+		string(q.Items[1].New) != `"Use \u0040search"` {
+		t.Fatalf("unexpected audit question: %s", question)
+	}
+}
+
 func (m *model) ask(_ context.Context, prompt, schema string, question []byte) ([]byte, Run, string) {
 	run := Run{Model: "stand-in", Cost: 0.01}
 	if prompt == explainPrompt {

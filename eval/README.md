@@ -124,7 +124,10 @@ go run . -data <snapshot> -half held-out -audit <answers file> -ask <Claude Code
 go run . -audit-report    # writes docs/audit/REPORT.md again
 ```
 
-- Without `-ask` it counts again from the answers file and asks nothing.
+- Without `-ask` it counts again from the answers file and asks nothing. The key includes
+  the prompt and question bytes. To replay the December 27 audit with its original
+  `approved: null` field and finding groups, use revision `7943882`. The shorter questions need fresh
+  readings. Check `missing` before using counts, and keep new results separate from the original verdicts.
 - `audit-results.json` has the counts and no texts.
 - `audit-verdicts.jsonl` has what the maintainer said about a sample of the findings, picked by chance: worth knowing, not, or not sure. An agent never fills in these answers.
 - A test fails if the report differs from these two files.
