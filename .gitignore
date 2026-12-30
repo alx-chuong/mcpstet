@@ -7,3 +7,11 @@
 /eval/sample*/
 /eval/*.gz
 /out/demo/
+/.claude/worktrees/
+
+# Local evaluation inputs and review batches, including custom -out folders.
+/eval/held-out.jsonl
+/eval/answers.jsonl
+/eval/notes.jsonl
+/eval/**/labels.jsonl
+/eval/**/[0-9][0-9][0-9]-*/prompt.txt

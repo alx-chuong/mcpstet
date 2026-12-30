@@ -63,9 +63,9 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 | Change | What was missing |
 | --- | --- |
 {{range .Reasons}}| `{{.LabelID}}` | {{cell .Reason}} |
-{{end}}{{end}}{{else}}Not done yet. A person will read {{len .R.ToRead}} changes, picked at random, and say for each whether the review on the page says what they want to know. The target is 90 of 100.
+{{end}}{{end}}{{else}}The planned reading of {{len .R.ToRead}} randomly picked changes stopped on 2026-12-23. The target was 90 of 100.
 {{end}}
-This is the second try. The first was about the terminal review, which said enough for {{.Enough}} of {{.Earlier}} changes. So it was stopped, the page in the browser was built, and the person reads other changes with it. Those {{.Earlier}} answers are in [first-readings.jsonl](../eval/first-readings.jsonl).
+In the earlier terminal trial, the review said enough for {{.Enough}} of the {{.Earlier}} published readings. Those answers are in [first-readings.jsonl](../eval/first-readings.jsonl). They informed the design of the browser review.
 
 ## Blocked changes
 
