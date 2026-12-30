@@ -10,6 +10,8 @@ command line or the report format; the baseline format changes only with a new
 
 ### Added
 
+- The offline evaluation now prepares a ten-minute review with six summaries, three flagged updates and up to three missed cases. The AI check remains advisory.
+
 - `mcpstet audit` for a server you are about to add, at a web address, started by a command or from a saved list: what its texts ask of
   your AI, what its tools are and how many tokens they take. Your own Claude Code reads the texts,
   so they go to Anthropic or the service that its settings name. `--no-check` leaves that out. With

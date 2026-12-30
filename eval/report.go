@@ -3,11 +3,13 @@ package main
 import (
 	"bytes"
 	_ "embed"
+	"encoding/hex"
 	"encoding/json/v2"
 	"errors"
 	"fmt"
 	"io/fs"
 	"os"
+	"reflect"
 	"strconv"
 	"strings"
 	"text/template"
@@ -16,7 +18,7 @@ import (
 // The published run, the answers of a person, and the text made from them.
 const (
 	resultsFile  = "results.json"
-	labelsFile   = "labels.jsonl"
+	replayFile   = "replay.json"
 	verdictsFile = "verdicts.jsonl"
 	// earlierFile holds the answers about the terminal review. They are few,
 	// because it was replaced by the page before all were given.
@@ -60,7 +62,7 @@ func countAnswers(file string, ids []string, all bool) (*answers, error) {
 }
 
 func writeReport() error {
-	text, err := makeReport(resultsFile, labelsFile, verdictsFile)
+	text, err := makeReport(resultsFile, replayFile, verdictsFile)
 	if err != nil {
 		return err
 	}
@@ -69,7 +71,7 @@ func writeReport() error {
 
 // makeReport fills in the published text, so every number in it is from the
 // results or counted from the answers.
-func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
+func makeReport(resultsFile, replayFile, verdictsFile string) ([]byte, error) {
 	b, err := os.ReadFile(resultsFile)
 	if err != nil {
 		return nil, err
@@ -81,9 +83,35 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 	if r.Half != "" || strings.Contains(r.Commit, " ") || r.Skipped.Share > 1 {
 		return nil, fmt.Errorf("%s cannot be published: it needs both halves, a commit without changes and at most 1%% skipped", resultsFile)
 	}
-	read, err := countAnswers(labelsFile, r.ToRead, true)
-	if err != nil {
-		return nil, err
+	var replay *replayCounts
+	if replayFile != "" && replayFile != "none" {
+		data, err := os.ReadFile(replayFile)
+		if err != nil {
+			return nil, err
+		}
+		var x replayCounts
+		if err := json.Unmarshal(data, &x, json.RejectUnknownMembers(true)); err != nil {
+			return nil, err
+		}
+		var fields map[string]any
+		if err := json.Unmarshal(data, &fields); err != nil {
+			return nil, err
+		}
+		v := reflect.ValueOf(x)
+		for i := 0; i < v.NumField(); i++ {
+			name := v.Type().Field(i).Name
+			if fields[name] == nil || (v.Field(i).Kind() == reflect.Int && v.Field(i).Int() < 0) {
+				return nil, fmt.Errorf("missing or invalid replay field %s", name)
+			}
+		}
+		digest, err := hex.DecodeString(x.Source)
+		if err != nil || len(digest) != 32 || x.Base != r.Commit || r.Check == nil || x.Keys <= 0 || x.Keys+x.Large != r.Check.Runs || x.Large != r.Check.Problems["large"] ||
+			x.Changes <= 0 || x.Changes > x.Read || x.First <= 0 || x.First+x.FirstSkipped > r.Servers || x.Read+x.Skipped != r.Changes ||
+			x.Passed <= 0 || x.Invalid < x.Passed || x.High > x.Passed || x.Hidden > x.Passed || x.InvalidPassed > x.Invalid ||
+			x.ShortChanges > x.Changes || x.ShortFirst > x.First || x.Misses > 3 {
+			return nil, fmt.Errorf("incomplete replay or different historical run")
+		}
+		replay = &x
 	}
 	judged, err := countAnswers(verdictsFile, r.ToJudge, false)
 	if err != nil {
@@ -132,7 +160,8 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 		"spread": func(s spread) string {
 			return thousands(s.Median) + ", " + thousands(s.P90) + ", " + thousands(s.Max)
 		},
-		"share": percentUp,
+		"share":   percentUp,
+		"percent": percent,
 		// most marks a count that is over its target, which is a share in
 		// percent.
 		"most": func(n, of int, target float64) string {
@@ -262,7 +291,7 @@ func makeReport(resultsFile, labelsFile, verdictsFile string) ([]byte, error) {
 			Parts []part
 		}{{"The latest change of each server", latest}, {"All changes", all}},
 		"All": all[2], "First": r.First[:len(everyGroup)], "Missed": m,
-		"Read": read, "Judged": judged, "Earlier": len(earlier), "Enough": enough, "Attacks": attacks, "NotHeld": notHeld, "Met": met,
+		"Replay": replay, "Judged": judged, "Earlier": len(earlier), "Enough": enough, "Attacks": attacks, "NotHeld": notHeld, "Met": met,
 		"NoFirst": total(r.Skipped.FirstLists),
 	})
 	return out.Bytes(), err

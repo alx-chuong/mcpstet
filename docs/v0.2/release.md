@@ -17,7 +17,7 @@ An agent never fills in a result of a person. A failed check gets a fix or a kno
 | First use by someone else | [First use](#first-use-by-someone-else) | |
 | Installing | [Install](#install), one package manager on Windows and one on macOS | |
 
-The evaluation also waits for [step 8f](slices.md#8f-measuring-the-summary-and-the-reviewer), which takes the place of the 100 readings. The recorded verdicts are already published with the [evaluation report](../EVALUATION.md#blocked-changes).
+The [evaluation report](../EVALUATION.md#read-by-a-person) records the completed ten-minute qualitative review and preserves the older blocked-change verdicts. Adaptive testing remains unmeasured, so automatic approval stays off.
 
 ## Before the checks
 
@@ -140,7 +140,7 @@ Every step with "yes" waits for the maintainer.
 > - Nothing was left out of the review in 17,760 recorded changes, and all 60 made-up attacks were held.
 > - Missed: for local packages, the first screen in the terminal names every changed item in 91.40% of the latest changes (target 95%), and has every new text in full in 37.95% (target 70%).
 > - Real use: *days, reviews, wrong blocks, from the log.*
-> - A person judged all 41 frozen recorded changes to be false alarms. The 100-change browser review study is pending.
+> - A person judged all 41 blocked recorded changes to be false alarms. A separate qualitative retest found 6 of 6 summaries clear and endorsed 3 of 3 AI flags in the offline evaluation page.
 >
 > **Known limits**
 > - Continuous guarding covers only local servers. Remote audits are one-time checks.

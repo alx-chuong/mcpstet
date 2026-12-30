@@ -195,16 +195,12 @@ func (p Proxy) Run() (int, error) {
 }
 
 func load(store *Store) (state gate.State, heldVersion string, err error) {
-	approved, _, err := store.Approved()
-	if err != nil {
+	saved, err := store.ReadState()
+	if err != nil && !saved.HeldOK {
 		return state, "", err
 	}
-	held, err := store.Held()
-	if err != nil {
-		return state, "", err
-	}
-	found, err := store.Found()
-	return store.Passed(gate.State{Approved: approved, Held: held.Held, Found: found, Verdicts: gate.Verdicts{}}), held.Version(), err
+	saved.State.Verdicts = gate.Verdicts{}
+	return store.Passed(saved.State), saved.Held.Version(), err
 }
 
 // passedFiles are what [Store.Passed] reads apart from the approvals: what was

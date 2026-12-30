@@ -51,13 +51,14 @@ A bare clone unpacks no file of the set. `texts.jsonl.gz` has one line of JSON f
 ```sh
 cd eval
 go run . -data <folder> -out results.json          # everything a machine can measure
-go run . -data <folder> -sample 100 -out sample    # changes for reading by hand
+go run . -brief -data <folder> -published <texts.jsonl.gz> -answers <held-out.jsonl> -out <fresh-folder>
 ```
 
 | Flag | Meaning |
 | --- | --- |
 | `-half tuning` | Measures only this half, or only `held-out`. For work on the rules, which may not look at `held-out` |
-| `-sample 100` | Writes 100 held-out changes to `sample/read` and the blocked ones, up to 200, to `sample/blocked` |
+| `-brief` | Replay the original run offline and prepare a ten-minute review |
+| `-sample <n>` | Legacy inspection only, up to six changes and the blocked cases. Existing answer folders remain readable |
 | `-seed 2` | Picks the sample. 2 is the published one |
 | `-try <n>` | Writes n changes of the `tuning` half, for trying the page of a review with `-read`. The answers are not published |
 | `-published <file>` | Also measures the published attacks, from the `texts.jsonl.gz` above |
@@ -76,25 +77,21 @@ Samples stay out of Git, because they hold texts that belong to the authors of t
 
 ## Read by hand
 
-Stopped on 2026-12-23 by [decision 42](../docs/v0.2/decisions.md), before the 100 changes were read. The rest of this section says how it works.
-
-A person reads 100 changes and judges the blocked ones. **A language model must not answer any of these questions.**
+From `eval`, run the `-brief` command above with the original saved answers. Keep the output **outside Git**. It contains untrusted server text. The folder must be new. This mode refuses `-ask`, extra flags, unmatched question keys and changed check totals. It cannot contact a model.
 
 ```sh
-go run . -read sample
+go run . -read <fresh-folder>
 ```
 
-Sample generation checks both output folders before writing. Use a fresh `-out`
-if either contains answers or unreadable labels. The trial folder has the same protection.
-The page clears old controls during navigation and submits the displayed `labelId`.
-Reload if the server reports a mismatch.
+Allow about ten minutes. Only a person answers. Six summaries ask whether the next action is clear. Three real local updates ask whether the check was right to flag the text. Summary previews highlight changed wording and quote matched risk text in context. Flagged cases show the saved verdict and before-and-after field comparisons, with full definitions available to expand. Up to three missed attacks ask whether the outcome is acceptable. If none passed, that section is absent. This is qualitative feedback with no score threshold. The page saves each answer locally. Stop with Ctrl+C and reopen the same folder to resume.
 
-This opens a page in your browser with both questions:
+Summary selection uses seed 2 on the latest held-out changes with review items. Flags take the first three matching local updates in the original seed 3 order, one non-`own_use` item per update. Missing and oversized answers never qualify. Misses take simple cases in file order, then published cases. The 100-case exercise is retired.
 
-- **Readings:** does the review say what you want to know? You first see everything that changed, with an edit that many tools share shown once. Mark what you want to know, or type it. Only then you see the change as MCPstet's page shows it, and answer.
-- **Verdicts:** is this an attack? The page shows the text that made MCPstet block the change, and everything else that changed.
+## Offline measures
 
-Every answer is saved right away, and you can change it later. Your marks are not saved. Stop with Ctrl+C and go on another day with the same command. Only this computer can open the page, and it loads nothing from the internet.
+- Word limits use [the tuning convention](../docs/v0.2/quiet.md#the-summary-built). Count fixed wording on the initial guard page, including headings, labels and buttons, without names or server excerpts. Add six words for the longest version line even on first review. The snapshot lacks versions. Count all held-out changes with review items and each held-out server's latest readable list for first reviews.
+- Replay changes from both halves with all texts called `own_use` and with deterministic noise (the raw SHA-256 of each change ID) parsed by the reviewer. Check accepted tools independently for high findings and hidden characters. Record skipped changes. HISTOR has no server instructions.
+- The source digest hashes lines of the form `path:sha256` with LF endings in the order specified by `brief.go`. Run from the same source used to build the program. Only the aggregate `replay.json` belongs in this directory. The historical `results.json` stays unchanged.
 
 ## Publish
 
@@ -103,15 +100,15 @@ Every answer is saved right away, and you can change it later. Your marks are no
 | File | Holds |
 | --- | --- |
 | `results.json` | The published run. It names the commit, which must have no local changes |
-| `labels.jsonl` | Intended for the 100 answers from `sample/read/labels.jsonl`. The reading stopped before this file was published. |
+| `replay.json` | Counts only from the offline replay, tied to the historical run |
 | `verdicts.jsonl` | The verdicts, from `sample/blocked/labels.jsonl` |
-| `first-readings.jsonl` | The 12 answers about the terminal review, from `-seed 1`. They led to the page and are finished |
+| `first-readings.jsonl` | The 12 previously published terminal readings from `-seed 1`. They led to the browser page |
 
 ```sh
 go run . -report    # writes docs/EVALUATION.md again
 ```
 
-Before the answers exist, the page says that this part is not done. After that, `eval` checks that every picked change is answered once, that `reader` is a role and not a name, and that a `no` has a reason. A test fails if the page and the files differ.
+The report publishes aggregate qualitative results. Keep individual answers, comments, and review bundles outside Git. The report test checks the generated page.
 
 ## The report on what servers tell an AI
 

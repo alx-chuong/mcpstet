@@ -357,20 +357,13 @@ func checkedState(id string) (state gate.State, raw []byte, says string, err err
 		return state, nil, "", err
 	}
 	defer store.Close()
-	approved, raw, err := store.Approved()
+	saved, err := store.ReadState()
 	if err != nil {
 		return state, nil, "", err
 	}
-	held, err := store.Held()
-	if err != nil {
-		return state, nil, "", err
-	}
-	found, err := store.Found()
-	if err != nil {
-		return state, nil, "", err
-	}
-	state = store.Passed(gate.State{Approved: approved, Held: held.Held, Found: found, Verdicts: gate.Verdicts{}})
-	return state, raw, cmp.Or(held.Version(), approved.Version), nil
+	saved.State.Verdicts = gate.Verdicts{}
+	state = store.Passed(saved.State)
+	return state, saved.RawApproved, cmp.Or(saved.Held.Version(), state.Approved.Version), nil
 }
 
 // passedOf returns what the client has that only the AI check let through, as

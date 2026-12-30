@@ -127,6 +127,9 @@ func (it Item) Versions() (approved, now jsontext.Value) {
 	return it.source.before, it.source.after
 }
 
+// RiskMatches returns the source locations used for this item's risk warnings.
+func (it Item) RiskMatches() iter.Seq[risk.Finding] { return slices.Values(it.source.found) }
+
 // saysDeleting reports whether an approved tool newly says that it can delete.
 func (it Item) saysDeleting() bool {
 	if it.Title != "" || it.source.before == nil || it.source.after == nil {
