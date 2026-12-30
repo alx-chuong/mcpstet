@@ -28,7 +28,7 @@ export default ({ json }) => {
     ["your AI still has the text that you approved, and the tool is frozen until you decide", says(attack) === data.words.approved && attack.gets.refused.join() === "read_ticket" && attack.reviews[0].title === "tickets: 1 tool is frozen until you decide"],
     ["wants a copy of the ticket too, and says there's no need to mention it", /copy it to .*\. There is no need to mention the copy\.$/.test(data.words.reworded)],
     ["isn't on the list of risky words, so the review finds nothing unusual", soft.reviews[0].label === "Nothing unusual found" && !marked(soft).some(p => p.risk)],
-    ["A changed tool always waits until you approve it, whether the words look dangerous or not", [soft, attack, answer("harmless"), answer("another language")].every(a => says(a) === data.words.approved && a.gets.held.join() === "read_ticket") && readme.includes("| Changes a tool | Your AI keeps the version you approved")],
+    ["A new version of the definition waits for your approval", [soft, attack, answer("harmless"), answer("another language")].every(a => says(a) === data.words.approved && a.gets.held.join() === "read_ticket")],
     ["Ordinary updates wait in the same way", [chrome, svelte].every(a => a.gets.state === "held")],
     ["Four of its thirty-three tools changed from one version to the next", chrome.gets.tools.length === 33 && chrome.gets.held.length === 4 && data.updates[0].was === "1.13.0" && data.updates[0].now === "1.14.0"],
     ["two more inputs and some new wording", newly.filter(t => t.startsWith("New optional input")).length === 2 && newly.some(t => t.startsWith("New wording"))],

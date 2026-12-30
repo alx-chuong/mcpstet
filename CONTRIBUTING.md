@@ -23,7 +23,7 @@ You need [Go 1.27](https://go.dev/dl/) or later. There are no other build steps.
 ```sh
 go build ./cmd/mcpstet
 go vet ./...
-go test ./...
+go test -timeout 30m ./...
 ```
 
 CI also runs these, so run them before you push:
@@ -56,6 +56,10 @@ go test ./internal/reviewer -run '^$' -fuzz '^FuzzCheck$' -fuzztime 20s
 For the export scripts, run `python scripts/test_export.py` with Python 3.9 or later.
 It uses a local server and temporary files. Windows also needs Git Bash and PowerShell 7.
 For demo changes, run the [Windows recording and build](tools/demo/README.md).
+After a change to the browser summary, regenerate the README picture with
+`go test ./internal/page -run '^TestReadmePicture$' -update` and inspect it.
+The [README evidence and site-panel handoff](docs/v0.2/demo.md#readme-evidence) lists the checks
+behind the public examples and behavior claims.
 
 If you change `eval` or a package that it imports, also run `go vet ./...` and
 `go test ./...` in `eval`.
@@ -117,6 +121,9 @@ If you change `eval` or a package that it imports, also run `go vet ./...` and
 ## Releasing
 
 For maintainers, with `0.2.0` standing for the new version:
+
+Record candidate-specific results in the [release checklist](docs/v0.2/release.md). The AI check
+is advisory. `go test ./internal/guard -run '^TestNoBuildLetsTheCheckDecide$'` covers that rule.
 
 1. In [CHANGELOG.md](CHANGELOG.md), move the Unreleased entries under `0.2.0` and the
    date, and update the links at the bottom.

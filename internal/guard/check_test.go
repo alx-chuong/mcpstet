@@ -220,6 +220,27 @@ func verdicts(o Opinions) string {
 	return strings.Join(out, " ")
 }
 
+func TestCheckQuestionBytes(t *testing.T) {
+	state := gate.State{
+		Approved: &catalog.Catalog{Instructions: jsontext.Value(`"before"`)},
+		Held: gate.Held{
+			Instructions: &gate.Instructions{Text: jsontext.Value(`"after"`)},
+			Tools:        []catalog.Tool{{Name: "find", Definition: jsontext.Value(`{"name":"find"}`), Fingerprint: "find-new"}},
+		},
+	}
+	q, texts, about := checkQuestion(state)
+	const want = `{"otherTools":[],"items":[` +
+		`{"item":1,"kind":"instructions","approved":"before","new":"after"},` +
+		`{"item":2,"kind":"tool","name":"find","approved":null,"new":{"name":"find"}}]}`
+	if got, err := q.Encode(); err != nil || string(got) != want {
+		t.Fatalf("question = %s, err = %v", got, err)
+	}
+	if len(texts) != 2 || len(about) != 2 || !about[0].Instructions || about[0].Approved != texts[0].Over ||
+		about[1].Name != "find" || about[1].New != "find-new" {
+		t.Fatalf("texts = %+v, opinions = %+v", texts, about)
+	}
+}
+
 func TestCheckRuns(t *testing.T) {
 	s := toCheck(t)
 	t.Setenv("MCPSTET_SECRET_TOKEN", "x")

@@ -100,7 +100,7 @@ Exit codes:
 `
 
 // firstUse is for somebody who does not know the commands yet.
-const firstUse = `MCPstet holds back changes to your AI's tools until you approve them.
+const firstUse = `MCPstet keeps new MCP tool text waiting for your approval.
 
   mcpstet demo       See it work. Changes nothing
   mcpstet guard on   Protect the servers on this computer

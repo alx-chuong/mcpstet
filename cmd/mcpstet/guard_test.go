@@ -20,8 +20,71 @@ import (
 	"testing"
 	"time"
 
+	"github.com/alx-chuong/mcpstet/internal/catalog"
+	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/guard"
 )
+
+func TestGuardStateReads(t *testing.T) {
+	d := newDesk(t)
+	const id = "tickets"
+	s, err := guard.Create(id)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer s.Close()
+	approved := &catalog.Catalog{Version: "1.0.0"}
+	if err := s.Approve(nil, approved); err != nil {
+		t.Fatal(err)
+	}
+	raw, err := s.RawApproved()
+	if err != nil {
+		t.Fatal(err)
+	}
+	check := func(version string, count int) {
+		t.Helper()
+		state, got, says, err := checkedState(id)
+		if err != nil || !bytes.Equal(got, raw) || says != version || !state.Unused || state.Verdicts == nil ||
+			len(state.Found) != count || len(state.Held.Definitions) != count {
+			t.Fatalf("check: %+v, %q, %q, %v", state, got, says, err)
+		}
+	}
+	check("1.0.0", 0)
+	item, err := gate.NewDefinition("search", "", jsontext.Value(tool("close", "Close a ticket")))
+	if err != nil {
+		t.Fatal(err)
+	}
+	version := "2.0.0"
+	pending := gate.Held{Definitions: []gate.Definition{item}}
+	if _, err := s.MergeHeld(gate.Held{}, gate.State{Approved: approved, Held: pending}, &version); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Record(pending.Definitions); err != nil {
+		t.Fatal(err)
+	}
+	check(version, 1)
+	state, held, err := stateOf(id)
+	if err != nil || !state.Unused || state.Verdicts != nil || len(state.Found) != 1 ||
+		state.Held.Count() != 0 || held.Count() != 1 || held.Version() != version || held.Raw == nil {
+		t.Fatalf("status: %+v, %+v, %v", state, held, err)
+	}
+
+	// Damage files in reverse order. The first unreadable file wins.
+	for _, file := range []string{"found.json", "held.json", "approved.json"} {
+		d.write(filepath.Join(d.home, ".mcpstet", "guard", id, file), "{")
+		state, raw, says, err := checkedState(id)
+		if err == nil || !strings.Contains(err.Error(), file) || state.Approved != nil || state.Verdicts != nil ||
+			state.Unused || state.Held.Count() != 0 || raw != nil || says != "" {
+			t.Fatalf("check after damaging %s: %+v, %q, %q, %v", file, state, raw, says, err)
+		}
+		state, held, err := stateOf(id)
+		readHeld := file == "found.json"
+		if err == nil || !strings.Contains(err.Error(), file) || (state.Approved != nil) != (file != "approved.json") ||
+			state.Verdicts != nil || state.Unused != readHeld || (held.Raw != nil) != readHeld || (state.Held.Count() == 1) != readHeld {
+			t.Fatalf("status after damaging %s: %+v, %+v, %v", file, state, held, err)
+		}
+	}
+}
 
 // TestMain lets this test binary act as an MCP server that lists the tools in
 // the file named by its last argument.

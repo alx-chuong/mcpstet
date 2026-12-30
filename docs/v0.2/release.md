@@ -1,6 +1,6 @@
 # Release of v0.2.0
 
-Status: prepared for the review of step 7. Do not start: steps 8a to 8h change what the checks expect, and 8h brings them up to date. Every empty cell needs a person
+Status: checklist and release notes draft. Record results against the release candidate in slice 5c.
 Owns: the proof for the [release gates](launch.md#release-gates-designed)
 Uses: [launch](launch.md), [apps](apps.md), [evaluation](../EVALUATION.md)
 
@@ -10,18 +10,18 @@ An agent never fills in a result of a person. A failed check gets a fix or a kno
 
 | Gate | Proof | State |
 | --- | --- | --- |
-| Tests | The CI run of the tagged commit | |
-| Evaluation | [EVALUATION.md](../EVALUATION.md#release-rule), for the code of the release | Met for `d3a2f7c`. Run it again if `internal/ability`, `internal/risk`, `internal/gate`, `internal/display` or the overview changes |
+| Tests | Windows and Linux CI, and the macOS workflow, for the release candidate | |
+| Evaluation | [EVALUATION.md](../EVALUATION.md#release-rule), for the code of the release. Apply the [summary rules](launch.md#release-gates-designed) too | The report records historical results at `d3a2f7c` and a separate offline replay. Candidate evidence is pending |
 | Real use | [Log](#real-use), 5 days | |
 | By hand | [Checks](#checks-by-hand), Windows and macOS | |
 | First use by someone else | [First use](#first-use-by-someone-else) | |
 | Installing | [Install](#install), one package manager on Windows and one on macOS | |
 
-The evaluation also waits for [step 8f](slices.md#8f-measuring-the-summary-and-the-reviewer), which takes the place of the 100 readings. The recorded verdicts are already published with the [evaluation report](../EVALUATION.md#blocked-changes).
+The [8f evaluation](../EVALUATION.md#read-by-a-person) includes all nine human judgments from the exercise that replaced the 100 readings. The [historical freeze verdicts](../EVALUATION.md#blocked-changes) are also in the report. Adaptive testing remains unmeasured. Check that the AI review remains advisory by running `go test ./internal/guard -run '^TestNoBuildLetsTheCheckDecide$'` on the release candidate.
 
 ## Before the checks
 
-The checks use a harmless server, [practice-server.mjs](../../scripts/practice-server.mjs), which needs Node. It has one tool, `what_day`, and a file decides what that tool says.
+The checks use a harmless server, [practice-server.mjs](../../scripts/practice-server.mjs), which needs Node. A state file selects the definition of `what_day` and whether `say_goodbye` is listed. `say_hello` stays the same so you can check what happens to an unaffected tool.
 
 1. Copy `practice-server.mjs` to a new folder, with a file `state.txt` that holds the word `first`.
 2. Add it to the app, with the full paths of both files:
@@ -31,16 +31,16 @@ The checks use a harmless server, [practice-server.mjs](../../scripts/practice-s
 
 ## Checks by hand
 
-Do steps 1 to 8 once for each column, in a terminal that you opened yourself. Write the date, or what went wrong. If the server is in several apps, add `--app claude-code`, `claude-desktop` or `cursor`.
+Do steps 1 to 8 once for each column, in a terminal that you opened yourself. Record the date or what went wrong. If you have fixtures in several apps at once, give each one a distinct name and substitute that name for `practice` in the table. When a name is shared, choose the app with `--app claude-code`, `--app claude-desktop` or `--app cursor` on `guard on` and `guard off`. For a single-server review, look up the full `id` with `guard status --json` and pass it to `guard review <id>`.
 
 | | Do | Expect |
 | --- | --- | --- |
 | 1 | `mcpstet guard on practice` and approve | A page opens in the browser, and `Approve and protect` works. `guard status` says protected |
 | 2 | Restart the app and ask it what day it is | The tool works |
-| 3 | Put `changed` in `state.txt` and restart the app | A notification. The app still has `what_day`, with the text from step 1. Asked what day it is, it says that the tool was not called and names `mcpstet guard review` |
-| 4 | `mcpstet guard review practice`, read and approve. Ask again without a restart, then restart the app | The review shows the new words. The tool works again. Write down whether the app knew the new text before the restart |
-| 5 | Put `dangerous` in `state.txt` and restart the app, twice | A notification each time. The app shows the server as failed |
-| 6 | `mcpstet guard review practice`, press `Approve…` | It asks for the server's name. Go back, and press `Keep it blocked` |
+| 3 | Put `changed` in `state.txt` and restart. Check both the tool list and a call to `what_day` | The approved definition stays visible and the call returns the date. `say_goodbye` is hidden. Both changes wait in `guard status`. No desktop notification |
+| 4 | Run `mcpstet guard review` and select this fixture if the list has other rows. Read the summary, open the details, and approve. Check the tools before and after restarting the app | The summary names or counts both changes, and details show the full changes. After approval the new wording and `say_goodbye` are available. Record whether the app refreshed them before restart |
+| 5 | Put `dangerous` in `state.txt` and restart the app twice. Try `what_day` and `say_hello` | Only `what_day` is frozen. `say_hello` works through the same server. One desktop notification on the fresh setup and no repeat on restart |
+| 6 | Run `mcpstet guard review practice` and press `Approve…` | The marked text and typed-name confirmation appear. Cancel and choose `Keep it frozen`. `guard status` still shows it as frozen |
 | 7 | Put `changed` in `state.txt`, run `mcpstet guard on practice`, restart the app | The tool works, without approving the dangerous text |
 | 8 | `mcpstet guard off practice`, restart the app | The settings are as before step 1. The tool works |
 
@@ -69,23 +69,32 @@ Once more on Windows, for the question in the terminal:
 | --- | --- | --- |
 | Run `mcpstet guard on practice --terminal` and type `prac` before the question is there, then `tice` and Enter | Refused | |
 | Type `practice` and press Ctrl+C instead of Enter | Nothing was approved | |
-| Make the window smaller while the review is open, then type `all` | No broken rows | |
+| Make the window smaller in a terminal review, open an item by number, and return to the summary | Rows remain readable and the full change is accessible | |
+
+Additional checks on the release candidate:
+
+| Do | Expect | Result |
+| --- | --- | --- |
+| Leave `what_day` frozen on one practice server. Protect two other practice servers with distinct names in the `first` state, then set each one's own state file to `changed` and reconnect. Open `guard review`, verify that `Approve all` is available, and use it | Both routine changes are approved and clear from the waiting list. The frozen tool still has its own row and remains frozen | |
+| Try `guard agent on` in a disposable Claude Code setup and ask what waits. Then run `guard agent off` | The app can report the waiting state without exposing new server prose by default. The helper has no approval tool. Removal restores the original settings | |
+| For disposable npm and uv servers, compare a waiting release, an existing user-set limit and a manual `guard update`. For npm, also compare a newly disclosed named fix and `--no-lookup` | The waiting version and date are visible. The existing limit is respected. Manual update takes the selected version. Eligible npm fixes skip MCPstet's wait only with lookup active | |
+| Check `mcpstet demo` interactively and with redirected input | The routine update waits and the frozen tool is reviewed. Quitting or completing the review leaves an empty test home unchanged | |
 
 An app that did not pass all steps stays `not tested yet` in the [README](../../README.md#apps).
 
 ## Real use
 
-At least 5 working days, with at least 2 of your own servers, one of them in Claude Desktop or Cursor. Counts and dates only: no names of private servers or tools, and none of their texts.
+Use the guard for at least 5 working days with at least 2 of your own servers, one of them in Claude Desktop or Cursor. Record counts, dates, durations and brief notes with names and texts of private servers and tools removed.
 
-| Date | Servers | Reviews | Held | Blocked | Wrong blocks | What went wrong or was fixed |
-| --- | --- | --- | --- | --- | --- | --- |
-| | | | | | | |
-| | | | | | | |
-| | | | | | | |
-| | | | | | | |
-| | | | | | | |
+| Date | Servers | Notifications | Reviews | Time reviewing lists (minutes) | Waiting | Frozen | Wrong freezes | What went wrong or was fixed |
+| --- | --- | --- | --- | --- | --- | --- | --- | --- |
+| | | | | | | | | |
+| | | | | | | | | |
+| | | | | | | | | |
+| | | | | | | | | |
+| | | | | | | | | |
 
-`mcpstet guard status` shows what is waiting at the end of a day. A wrong block is one where you would not have wanted the server stopped. Each one is fixed or becomes a known limit.
+Count desktop notifications received. For each review, time from opening the list or summary until you finish deciding, and total the time for the day. `mcpstet guard status` shows waiting and frozen items at the end of a day. Count a wrong freeze when you would have wanted that tool to remain callable. Fix each one or document it as a known limit.
 
 ## First use by someone else
 
@@ -97,7 +106,7 @@ Someone who did not build it, with a local MCP server of their own. Give them on
 | Installed it without help? | |
 | Protected a server without help? | |
 | Where did they stop or go back? | |
-| What did they think `held` and `blocked` mean? | |
+| Could they tell which changes were waiting, which tools were frozen and what still worked? | |
 | What was fixed | |
 
 This is one person. It shows where they got stuck, and nothing about how well others decide.
@@ -127,20 +136,22 @@ Every step with "yes" waits for the maintainer.
 
 ## Release notes, draft
 
-> **MCP servers can change what they tell your AI after you approved them. MCPstet now stops the change, shows you what is new in your browser, and asks.**
+> **MCPstet gives you a review when local MCP servers change their tool definitions. Routine updates wait while tools remain callable. Dangerous changes can freeze the affected tool.**
 >
 > **New**
-> - `mcpstet guard on` protects the local servers of Claude Code, Claude Desktop and Cursor. A changed tool is held back until you approve it. A change that looks dangerous freezes that tool.
-> - `mcpstet audit` reads local or remote servers and saved lists. Claude Code checks their text unless you use `--no-check`.
+> - `mcpstet guard on` supports local servers for Claude Code, Claude Desktop and Cursor. New tools wait out of sight until you approve them.
+> - `mcpstet guard review` lists what waits and opens a short summary first. The full changes are available in the details. Frozen tools have their own decision and typed confirmation. `--terminal` keeps the review in your terminal.
+> - `mcpstet guard check on` offers optional advice about new text. Approval stays with you. `mcpstet guard agent on` lets your app explain what waits.
+> - Supported npm and uv releases wait before use. `guard status` shows what waits and `guard update` takes the selected release. With npm lookup enabled, eligible newly disclosed fixes can skip the wait.
+> - `mcpstet audit` reads tool lists from local or remote servers and saved lists. If Claude Code is available, it checks the text unless you use `--no-check`.
 > - The export scripts now require Python 3.9+ and `export_replies.py` beside the launcher. Both replies must pass validation before the export is replaced.
-> - Every review opens as a page in your browser. It shows each change inside its sentence, and leaves nothing out. `--terminal` keeps it in the terminal.
-> - `mcpstet demo` shows all of it without touching anything.
+> - `mcpstet demo` shows one routine update and one frozen tool using a fictional server. It saves nothing.
 >
 > **Results** ([all of them](../EVALUATION.md))
-> - Nothing was left out of the review in 17,760 recorded changes, and all 60 made-up attacks were held.
-> - Missed: for local packages, the first screen in the terminal names every changed item in 91.40% of the latest changes (target 95%), and has every new text in full in 37.95% (target 70%).
-> - Real use: *days, reviews, wrong blocks, from the log.*
-> - A person judged all 41 frozen recorded changes to be false alarms. The 100-change browser review study is pending.
+> - At `d3a2f7c`, nothing was left out of the review in 17,760 recorded changes, and the text from all 60 made-up attacks waited for review.
+> - In the historical terminal review, 91.40% of the latest local changes named every changed item on the first screen (target 95%). The offline replay measured 94.53% of change summaries within the fixed-word budget (target 90%).
+> - Real use: *days, desktop notifications, reviews, time reviewing lists, wrong freezes and fixes from the log.*
+> - A person judged all 41 historical freezes to be false alarms. In the ten-minute review, the maintainer found the next action clear in 5 of 6 summaries and agreed with 1 of 3 AI flags. Adaptive testing and results on the release candidate are pending.
 >
 > **Known limits**
 > - Continuous guarding covers only local servers. Remote audits are one-time checks.

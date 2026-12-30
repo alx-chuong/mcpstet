@@ -133,7 +133,7 @@ Demo.load("data").then(async data => {
     sources: data.sources,
     get: data.get,
     steps: [
-      ["attack", "The attack", "A server changed its tool. MCPstet asks you first.", "MCPstet sits between Claude Code, Cursor or Claude Desktop and your local MCP servers. When a server changes the text of its tools, the change waits for you. This server is made up. The check and the review are real.", once(update)],
+      ["attack", "The attack", "A server changed its tool. See what waits and what freezes.", "MCPstet sits between Claude Code, Cursor or Claude Desktop and your local MCP servers. When a server changes the text of its tools, the change waits for you. This server is made up. The check and the review are real.", once(update)],
       ["updates", "Real updates", "Real servers change their words too", "Two recorded updates of public servers. Read the review, then approve it or not, and see what your AI gets.", once(() => choose(real[0]))],
       ["setup", "Set it up", "One command sets it up", "It finds the local servers of Claude Code, Claude Desktop and Cursor, and shows you their tools once. Limits says what it leaves out.", () => {}],
       ["yours", "Your server", "Try it with your own server", "Paste two saved tool lists, or open two files. No list yet? The scripts in MCPstet's repository save one, as docs/EXPORT.md explains.", once(compare)],

@@ -10,6 +10,8 @@ command line or the report format; the baseline format changes only with a new
 
 ### Added
 
+- The offline evaluation prepares a ten-minute review and shows changed wording and warning context. The maintainer completed all nine cases in the [reported sample](docs/EVALUATION.md#read-by-a-person). The AI check remains advisory.
+
 - `mcpstet audit` for a server you are about to add, at a web address, started by a command or from a saved list: what its texts ask of
   your AI, what its tools are and how many tokens they take. Your own Claude Code reads the texts,
   so they go to Anthropic or the service that its settings name. `--no-check` leaves that out. With
@@ -52,8 +54,9 @@ command line or the report format; the baseline format changes only with a new
   security holes are known. If a new hole in the version you use becomes known, its named fix
   does not wait. `guard status` and `guard review` name the version that waits and until when,
   and the page has an `Update now` button. `guard on --no-lookup` leaves the question out.
-- `mcpstet demo` plays a change by a made-up server through the real checks. It changes
-  nothing. `mcpstet` without a command says how to start.
+- `mcpstet demo` plays a routine update that waits and a separate change that freezes one
+  tool. Both use the real checks on a fictional server and save nothing.
+  `mcpstet` without a command says how to start.
 - Risk findings in the guard's reviews, for hidden text, orders to keep something from the
   user, private key files and others.
 - A tool also freezes if a new text gives your AI an order with "you must" or "you should"

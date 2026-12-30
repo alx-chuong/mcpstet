@@ -6,7 +6,6 @@ import (
 	"fmt"
 	"html"
 	"os"
-	"slices"
 	"strings"
 	"testing"
 
@@ -16,9 +15,7 @@ import (
 
 var update = flag.Bool("update", false, "write the picture of the README again")
 
-// The picture in the README is the page about the dangerous change of the demo,
-// with its details open, its real words and its real look. Its end is cut off,
-// as in a browser.
+// The README shows the first screen of the demo's frozen-tool review.
 func TestReadmePicture(t *testing.T) {
 	const file = "../../docs/images/review.svg"
 	c, err := demo.Find(demo.Attack)
@@ -48,11 +45,10 @@ func TestReadmePicture(t *testing.T) {
 	}
 }
 
-// picture draws a page with one card as page.js and cards.js do. It knows only
-// what that card needs, and fails for anything else instead of leaving it out.
+// picture draws the summary and controls shown before the details are opened.
 func picture(t *testing.T, c content) []byte {
 	t.Helper()
-	const width, height = 760, 900
+	const width, height = 760, 630
 	if len(c.Cards) != 1 || c.Digest != "" {
 		t.Fatal("the picture can show only one card")
 	}
@@ -123,63 +119,8 @@ func picture(t *testing.T, c content) []byte {
 	if c.Main != "no" {
 		t.Fatal("the picture cannot suggest ", c.Main)
 	}
-	p(`</dl><div class="acts"><button class="main">%s</button><button>Hide the details</button><button>%s</button></div>`+"\n", c.No, c.Yes)
-
-	card := c.Cards[0]
-	if card.Title != "" || card.Group != "" || card.Via != "" || len(card.Tools) != 1 || !card.High {
-		t.Fatalf("the picture cannot show the card %+v", card)
-	}
-	tool := card.Tools[0]
-	p(`<div id="details"><div class="review"><section class="card high"><div class="title"><h2><span class="name">%s</span></h2><span class="soft">%s</span></div>`+"\n", tool.Name, card.State+map[bool]string{true: ", frozen"}[card.Frozen])
-	for _, w := range card.Warnings {
-		if !w.High || len(w.Matches) > 0 {
-			t.Fatalf("the picture cannot show the warning %+v", w)
-		}
-		p(`<div class="why high"><strong>%s</strong><p>%s</p></div>`+"\n", w.What, w.Why)
-	}
-	var asked []display.Ask
-	for _, part := range card.Parts {
-		p(`<div class="part"><h3>%s`, part.Label)
-		if part.Name != "" {
-			p(`: <span class="name">%s</span>`, part.Name)
-		}
-		if kind := strings.Join(slices.DeleteFunc([]string{part.Type, part.Need}, func(s string) bool { return s == "" }), ", "); kind != "" {
-			p(` (%s)`, kind)
-		}
-		p(`</h3>`)
-		for _, v := range part.Values {
-			if v.Name != "" && v.Name != "description" || v.List || v.Rewritten || v.Note != "" || v.Says != "" {
-				t.Fatalf("the picture cannot show the value %+v", v)
-			}
-			p(`<div class="server">`)
-			pieces(v.Pieces)
-			p(`</div>`)
-		}
-		if part.Says != "" {
-			p(`<p class="says">%s</p>`, part.Says)
-		}
-		for _, a := range part.Asks {
-			if !slices.Contains(asked, a) {
-				asked = append(asked, a)
-				p(`<p class="ask">%s</p>`, c.Questions[a])
-			}
-		}
-		p("</div>\n")
-	}
-	if tool.Does != "" || len(tool.Takes) == 0 || len(card.Says) > 0 {
-		t.Fatalf("the picture cannot show %+v", tool)
-	}
-	other := ""
-	if slices.ContainsFunc(card.Parts, func(p display.Part) bool { return strings.HasSuffix(strings.ToLower(p.Label), "input") }) {
-		other = "other "
-	}
-	p(`<div class="about"><p>Its %sinputs stay the same: `, other)
-	names(tool.Takes)
-	p(`.</p>`)
-	if tool.Hint != "" {
-		p(`<p>%s</p>`, tool.Hint)
-	}
-	p("</div>\n</section></div></div></div></main>\n")
+	p(`</dl><div class="acts"><button class="main">%s</button><button>%s</button><button>%s</button></div>`+"\n", c.No, c.Show, c.Yes)
+	p("</div></main>\n")
 
 	var styles []byte
 	for _, name := range []string{"files/page.css", "files/cards.css"} {

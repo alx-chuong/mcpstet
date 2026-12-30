@@ -10,7 +10,7 @@ People do not read long reviews, and they should not have to. A change no longer
 
 ## Why change the review again
 
-- The maintainer stopped the readings because they were too cumbersome. Six of the 12 [published readings](../../eval/first-readings.jsonl) are a `no`, mostly because the reader could not tell whether a change was risky. Those readings showed the terminal review and the full difference, not the page. But the page shows all of the text too.
+- The maintainer stopped the readings because they were too cumbersome. Six of the 14 [published readings](../../eval/first-readings.jsonl) are a `no`, mostly because the reader could not tell whether a change was risky. Those readings showed the terminal review and the full difference, not the page. But the page shows all of the text too.
 - The latest change of a local server puts 289 words on the page in the median, and over 2,364 for one in ten (314 servers of the `tuning` half, measured 2026-12-23).
 - All 21 blocked changes among 17,760 were judged by the maintainer. None was an attack. So a block has stopped a whole server only for false alarms so far.
 - Refusing calls to a changed tool does not protect against a server that turned bad. Such a server can change what it does without changing its list, which the [threat model](../DESIGN-GUARD.md#threat-model-built) says already.

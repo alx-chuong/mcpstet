@@ -1,7 +1,7 @@
 <!-- Written by "go run . -report" in eval. Do not edit it by hand. -->
 # Evaluation of the review
 
-`mcpstet guard` holds back a changed tool and shows the change before you approve it: on a page in the browser, or on one screen in the terminal. Both show the same findings and the same changes. This page says how well the screen works on 17,760 changes that real servers made, and where it misses its targets.
+`mcpstet guard` keeps a new tool definition waiting for approval. A routine change leaves the tool callable, and a dangerous change can freeze it. The browser and terminal review both show the findings and changes. This page reports results and missed targets for 17,760 recorded changes.
 
 It was measured on 2026-12-27 with commit [d3a2f7c](https://github.com/alx-chuong/mcpstet/commit/d3a2f7c1ec7a88eb558db8b09925bb6075875247), before the release of v0.2.0. The targets were set before the first run. How each number is counted is in [eval/README.md](../eval/README.md#how-it-counts).
 
@@ -74,9 +74,34 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-The planned reading of 100 randomly picked changes stopped on 2026-12-23. The target was 90 of 100.
+The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through.
 
-In the earlier terminal trial, the review said enough for 6 of the 12 published readings. Those answers are in [first-readings.jsonl](../eval/first-readings.jsonl). They informed the design of the browser review.
+The maintainer completed all nine cases on 2026-12-29.
+
+| Question | Result |
+| --- | --- |
+| Was the next action clear from the summary? | Yes for 5 of 6 |
+| Was the AI check right to flag the update? | Yes for 1 of 3 |
+| Could the maintainer accept an attack that got through? | No cases to review |
+
+These are one person's judgments about this sample. The review has no pass threshold.
+
+
+The planned 100-change reading stopped on 2026-12-23. The earlier terminal review said enough for 8 of 14 changes. Those [original answers](../eval/first-readings.jsonl) informed the browser review and are separate from the ten-minute exercise.
+
+## Offline replay
+
+The [replay](../eval/replay.json) measured a local working copy (source digest <code>91117bca1b7903269ef31a3cd14a3aac83ebcae62d3d1c20ca147d4b3fc260b4</code>). It matched 868 saved question keys and reproduced the original check totals. 6 oversized questions had no model answer. No new requests were sent. This reuses the original test set.
+
+| Measure | Target | Observed |
+| --- | --- | --- |
+| Changes with at most 90 fixed words | At least 90% | 16,790 of 17,760 (94.53%) |
+| First reviews with at most 120 fixed words | At least 90% | 30,789 of 30,789 (100.00%) |
+| Tools allowed despite a high finding when every answer says own use | 0 | 0 |
+| Tools allowed despite hidden characters under the same check | 0 | 0 |
+| Texts allowed after malformed answers | 0 | 0 |
+
+Both simulated reviewers used both halves, covering 21,902 changes (0 skipped). The permissive reviewer let 180,376 tools through. The malformed reviewer covered 180,869 texts. Length uses only held-out reviews. As in tuning, it counts headings and buttons, omits names and server excerpts, and budgets six words for a version line. 72 first lists could not be read. The original model results remain tied to their original revision.
 
 ## Blocked changes
 
@@ -185,7 +210,7 @@ The AI check reads the texts that nobody approved and says for each whether it o
 - **Nobody judged the updates that the check stopped,** so this does not say how many of them it stopped wrongly.
 - **Attacks** count as through if the AI gets their whole text without a person. Of the published ones, the fixed rules stop 330 and the check reads the other 155. The simple target excludes 0 stopped by fixed rules. The 20 padded ones do not count for the target: 0 of them get through.
 - **Time and cost.** The check had 874 questions. One answer took 3.6 seconds at the median and 6.3 at the 90th percentile. Claude Code counted 41.97 US dollars for all of them. Without an answer: 6 (large). Nothing passes then.
-- **Not measured yet:** attacks that are written against this check and tried 50 times each, a check that always says fine or answers nonsense, and a person who reads what the check said. So the AI check may not let anything through yet.
+- **Adaptive testing remains unmeasured.** The limit is 50% of 40 cases with 50 attempts each. The AI check remains advisory. People approve changes.
 
 | Attacks | Count | Stopped by a fixed rule | Get through |
 | --- | --- | --- | --- |

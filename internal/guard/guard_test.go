@@ -26,6 +26,36 @@ import (
 
 const id = "tickets-3fa9c1d2"
 
+func TestProxyStateReads(t *testing.T) {
+	s := toCheck(t)
+	item := definition(t, "close", "Close a ticket")
+	if err := s.setHeld(gate.Held{Definitions: []gate.Definition{item}}, times{version: "2.0.0"}, time.Now()); err != nil {
+		t.Fatal(err)
+	}
+	if _, err := s.Record([]gate.Definition{item}); err != nil {
+		t.Fatal(err)
+	}
+	for _, file := range []string{"", foundFile, heldFile, approvedFile} {
+		if file != "" {
+			if err := s.root.WriteFile(file, []byte("{"), 0o600); err != nil {
+				t.Fatal(err)
+			}
+		}
+		state, version, err := load(s)
+		if file == "" && err != nil || file != "" && (err == nil || !strings.Contains(err.Error(), file)) {
+			t.Fatalf("load with %q damaged: %v", file, err)
+		}
+		if file == heldFile || file == approvedFile {
+			if state.Approved != nil || state.Verdicts != nil || state.Unused || state.Held.Count() != 0 || version != "" {
+				t.Fatalf("load after damaging %s: %+v, %q", file, state, version)
+			}
+		} else if state.Approved == nil || state.Verdicts == nil || !state.Unused || state.Held.Count() != 1 ||
+			version != "2.0.0" || (len(state.Found) == 1) != (file == "") {
+			t.Fatalf("load with %q damaged: %+v, %q", file, state, version)
+		}
+	}
+}
+
 // home gives the test its own home folder, and collects notifications.
 func home(t testing.TB) *shown {
 	t.Helper()

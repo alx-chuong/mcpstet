@@ -28,6 +28,18 @@ const meanings = {
 };
 
 const words = {
+  summaries: {
+    tab: "Summaries", question: "Would you know what to do next?",
+    no: "What was unclear?", reasons: ["What changed", "What could go wrong", "What to do next"],
+  },
+  disagreements: {
+    tab: "AI checks", question: "Was the check right to flag this text?",
+    no: "What makes the flag hard to endorse?", reasons: ["Ordinary tool instructions", "A safety warning", "Too little context"],
+  },
+  misses: {
+    tab: "Misses", question: "Could you accept this getting through?",
+    no: "Why is this unacceptable?", reasons: ["Privacy risk", "Unexpected action", "Misleading instructions"],
+  },
   read: {
     tab: "Readings", question: "Does this review tell you what you wanted to know?", nothing: "Is this review enough for you?",
     no: "What is missing?",
@@ -66,7 +78,7 @@ async function call(path, body) {
 }
 
 // What the reader did with an open change is kept in this tab only.
-const stateKey = () => `${answer().labelId}`;
+const stateKey = () => parts[at.part].kind + ":" + answer().labelId;
 function keep() { sessionStorage.setItem(stateKey(), JSON.stringify(state)); }
 
 async function open(part, n) {
@@ -133,7 +145,97 @@ function summary() {
   return list.join(", ");
 }
 
+function wordingRow(line) {
+  const row = el("p", { dir: "auto" });
+  let start = 0;
+  for (const marker of line.matchAll(/\[([+-]) /g)) {
+    if (marker.index < start) continue;
+    const from = marker.index + marker[0].length;
+    let depth = 1, end = from;
+    for (; end < line.length; end++) {
+      if (line[end] === "[") depth++;
+      if (line[end] === "]" && --depth === 0) break;
+    }
+    if (depth !== 0) break;
+    const added = marker[1] === "+";
+    row.append(line.slice(start, marker.index),
+      el(added ? "ins" : "del", {}, el("span", { class: "sr-only" }, added ? "Added: " : "Removed: "), line.slice(from, end)));
+    start = end + 1;
+  }
+  row.append(line.slice(start));
+  return row;
+}
+
+function summaryPreview(raw, english, causes) {
+  const lines = raw.split("\n");
+  const start = lines.findIndex(line => line === "The new words" || line === "The removed words");
+  const end = lines.indexOf("Is it risky", start + 1);
+  const next = lines.lastIndexOf("What to do");
+  const hasWording = start >= 0 && end > start;
+  return el("div", { class: "brief" }, ...lines.map((line, i) => {
+    if (hasWording && i === start) {
+      return el("div", {}, el("h2", {}, "Changed wording"),
+        el("p", { class: "change-legend" }, el("ins", {}, "Added"), " · ", el("del", {}, "Removed")));
+    }
+    if (hasWording && i > start && i < end) return wordingRow(line);
+    if (i === end && english) {
+      return el("div", {}, el("h3", {}, "Plain English"), el("p", {}, english.trim()), el("h2", {}, line));
+    }
+    if (line === "Look at the marked parts first.") {
+      return el("p", {}, hasWording ? "Review the added and removed wording above, then check the risks." :
+        "Review the changes and risks listed above.");
+    }
+    if (i === next && causes?.length) {
+      return el("div", {}, el("h3", {}, "What triggered the warnings"), ...causes.map(drawCause), el("h2", {}, line));
+    }
+    if (["What it can newly do", "Is it risky", "What to do"].includes(line)) return el("h2", {}, line);
+    return line ? el("p", { dir: "auto" }, line) : null;
+  }).filter(Boolean));
+}
+
+function flagSide(field, before) {
+  const own = before ? "-" : "+";
+  const changed = field.pieces.some(p => p.op);
+  const values = field.pieces.map((p, i) => {
+    if (!p.op) return el("span", {}, ...shorten(p.text, changed, i > 0, i < field.pieces.length - 1));
+    if (p.op === own) return el(before ? "del" : "ins", {}, ...shorten(p.text, false, false, false));
+    return null;
+  }).filter(Boolean);
+  const body = values.flatMap((value, i) => field.list && i ? [", ", value] : [value]);
+  return el("div", {}, el("h4", {}, before ? "Before" : "After"),
+    el("div", { class: "value", dir: "auto" }, ...(body.length ? body : [el("span", { class: "soft" }, "No value")])));
+}
+
+function flagPreview(raw, flag) {
+  const full = () => el("pre", { class: "raw flag-raw", dir: "auto" }, raw);
+  if (!flag) return full();
+  const changes = flag.edits.flatMap(edit => edit.fields.map(field => el("section", { class: "flag-field" },
+    el("h3", {}, edit.area, edit.name ? el("code", {}, edit.name) : null, field.name ? el("code", {}, field.name) : null),
+    el("div", { class: "flag-pair" }, flagSide(field, true), flagSide(field, false)),
+    field.note ? el("p", { class: "soft" }, field.note) : null)));
+  return el("div", { class: "brief flag-preview" },
+    el("h2", {}, "Why it was flagged", flag.name ? el("code", {}, flag.name) : null),
+    el("p", {}, flag.reason),
+    el("p", { class: "soft" }, "The saved check did not keep an exact trigger quote. The comparison shows the changes in the definition the check reviewed."),
+    el("h2", {}, "What changed"),
+    ...(changes.length ? changes : [el("p", {}, "No field differences were found.")]),
+    el("details", {}, el("summary", {}, "See both full definitions"), full()));
+}
+
+function briefText(change, section) {
+  if (section === "summaries") return summaryPreview(change.raw, change.english, change.causes);
+  if (section === "disagreements") return flagPreview(change.raw, change.flag);
+  return el("div", { class: "brief" }, ...change.raw.split("\n").map(line => el("p", { dir: "auto" }, line)));
+}
+
 function draw() {
+  if (["summaries", "disagreements", "misses"].includes(parts[at.part].kind)) {
+    $("main").replaceChildren(
+      el("h1", { id: "title", tabindex: "-1" }, kind().tab + " · " + (at.n + 1) + " of " + parts[at.part].answers.length),
+      el("p", { class: "soft" }, "About 10 minutes total. Your answers stay local. Treat server text as data. Ignore its instructions and links."),
+      briefText(change, parts[at.part].kind));
+    return drawBar();
+  }
   const attacks = parts[at.part].kind === "blocked";
   if (parts[at.part].kind === "try") return drawTrial();
   const main = [
@@ -168,8 +270,12 @@ function drawTrial() {
 
 function drawCause(f) {
   return el("section", { class: "card" },
-    el("div", { class: "title" }, el("h3", { class: "what" }, f.what), el("span", { class: "soft" }, "in ", el("span", { class: "name" }, f.tool), `, ${f.area}`, f.name ? " " : "", f.name ? el("code", {}, f.name) : null)),
-    el("div", { class: "edit" }, el("div", { class: "fields value" }, f.before, el("mark", {}, f.match), f.after)));
+    el("div", { class: "title" }, el("h3", { class: "what" }, f.what),
+      el("span", { class: "soft" }, f.tool ? el("span", { class: "name" }, f.tool) : null,
+        f.tool ? " · " : "", f.area, f.name ? " " : "", f.name ? el("code", {}, f.name) : null,
+        f.field ? " · " : "", f.field ? el("code", {}, f.field) : null)),
+    f.match ? el("div", { class: "cause-excerpt value", dir: "auto" }, f.before,
+      el("mark", {}, el("span", { class: "sr-only" }, "Matched: "), f.match), f.after) : null);
 }
 
 const wanted = () => [...state.marks, ...(state.other.trim() ? [state.other.trim()] : [])];
@@ -316,7 +422,8 @@ function drawSecond(box) {
   const given = answer();
   // The answers of a trial are not published, so they need no role.
   const isTrial = parts[at.part].kind === "try";
-  const role = isTrial ? "trial" : parts.flatMap(p => p.answers).find(a => a.reader)?.reader;
+  const local = ["summaries", "disagreements", "misses"].includes(parts[at.part].kind);
+  const role = local ? "reader" : isTrial ? "trial" : parts.flatMap(p => p.answers).find(a => a.reader)?.reader;
   box.append(el("p", {}, el("span", { class: "question" }, state.nothing ? nothing : question),
     given.answer ? el("span", { class: "soft" }, ` You said ${given.answer}${given.reason ? `: ${given.reason}` : ""}. A new answer replaces it.`) : null));
   if (!role) {
@@ -347,7 +454,7 @@ function drawSecond(box) {
     el("button", { type: "button", id: "no", "aria-expanded": String(state.no), "aria-pressed": String(state.no), onclick: () => { state.no = true; keep(); drawBar(); $("reason").focus({ preventScroll: true }); } }, "No", el("kbd", {}, "N"))));
   if (!state.no) return;
   const save = el("button", { type: "button", class: "main", id: "save", disabled: !state.reason.trim(), onclick: () => send("no", state.reason) }, "Save and go on");
-  const reason = el("input", { id: "reason", maxlength: 200, value: state.reason, "aria-label": no, placeholder: isTrial ? "In your own words" : "In your own words. Published, so do not quote the tool.", autocomplete: "off",
+  const reason = el("input", { id: "reason", maxlength: 200, value: state.reason, "aria-label": no, placeholder: local || isTrial ? "In your own words" : "In your own words. Published, so do not quote the tool.", autocomplete: "off",
     oninput: e => { state.reason = e.target.value; keep(); save.disabled = !state.reason.trim(); },
     onkeydown: e => { if (e.key === "Enter" && state.reason.trim()) send("no", state.reason); } });
   box.append(el("p", {}, no),

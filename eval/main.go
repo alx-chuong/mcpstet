@@ -41,6 +41,7 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 	flags.SetOutput(stderr)
 	folder := flags.String("data", "", "folder with the files of the snapshot")
 	out := flags.String("out", "", "file for the results, or folder for a sample")
+	brief := flags.Bool("brief", false, "offline replay and ten-minute review in a fresh folder")
 	sample := flags.Int("sample", 0, "write this many changes for reading by hand instead")
 	try := flags.Int("try", 0, "write this many changes of the "+tuning+" half for trying the page instead")
 	seed := flags.Uint64("seed", sampleSeed, "picks the sample")
@@ -91,6 +92,10 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		}
 		return exitOK
 	}
+	if *sample > sampleSize {
+		fmt.Fprintln(stderr, "-sample is limited to six. Use -brief for the ten-minute review.")
+		return exitInvalid
+	}
 	if *folder == "" || *out == "" || flags.NArg() > 0 || *sample < 0 || *try < 0 {
 		fmt.Fprintln(stderr, "eval: -data and -out are required")
 		flags.Usage()
@@ -101,6 +106,11 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		return exitInvalid
 	}
 
+	if *brief {
+		if *answers == "" || *attacks == "" || flags.NFlag() != 5 || *claude != "" {
+			return fail(errors.New("-brief takes only -data, -out, -answers and -published"))
+		}
+	}
 	if *try > 0 {
 		*half = tuning
 	}
@@ -175,6 +185,12 @@ func run(args []string, from source, stdout, stderr io.Writer) int {
 		d.changes = slices.DeleteFunc(d.changes, func(c *change) bool { return !c.latest })
 	}
 	slices.SortFunc(d.changes, byTime)
+	if *brief {
+		if err := replay(d, *out, *answers, *attacks, from); err != nil {
+			return fail(err)
+		}
+		return exitOK
+	}
 	all := parallel(d.changes, func(c *change) measured {
 		l, err := d.read(c)
 		if err != nil {
