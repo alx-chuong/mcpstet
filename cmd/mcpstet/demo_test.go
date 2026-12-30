@@ -55,7 +55,7 @@ func TestDemo(t *testing.T) {
 		"Ctrl+C in the story":  {&stopper{typist{answers: []string{"", ""}}}, []string{"3. Without a guard", left}, []string{"4. With"}},
 		"Ctrl+C in the review": {&stopper{typist{answers: []string{"", "", "", ""}}}, []string{refused, protectYourOwn}, []string{approved}},
 		"end of input":         {&typist{answers: []string{"", "", "", ""}}, []string{refused}, []string{approved}},
-		"no terminal":          {reviewer{absent: true}, []string{"1. You approved this", "5. You decide", "Item 1 of 1: changed", "DANGER: 1 finding.", protectYourOwn}, []string{"Type ", "Press Enter", approved, refused, left}},
+		"no terminal":          {reviewer{absent: true}, []string{"1. You approved this", "include_attachments.", "The update waits for you.", "and the tool can still be called.", "MCPstet freezes the tool", "5. You decide", "Item 1 of 1: changed", "DANGER: 1 finding.", protectYourOwn}, []string{"Type ", "Press Enter", approved, refused, left}},
 	} {
 		t.Run(name, func(t *testing.T) {
 			got := playDemo(t, tc.confirm)
@@ -105,7 +105,7 @@ func TestFirstUse(t *testing.T) {
 	for _, confirm := range []confirmer{reviewer{}, reviewer{absent: true}} {
 		var out, errs bytes.Buffer
 		a := app{stdout: &out, stderr: &errs, confirm: confirm}
-		if code := a.run(nil); code != exitInvalid || out.Len() > 0 || errs.String() != `MCPstet holds back changes to your AI's tools until you approve them.
+		if code := a.run(nil); code != exitInvalid || out.Len() > 0 || errs.String() != `MCPstet keeps new MCP tool text waiting for your approval.
 
   mcpstet demo       See it work. Changes nothing
   mcpstet guard on   Protect the servers on this computer

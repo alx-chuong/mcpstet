@@ -83,7 +83,7 @@ From `eval`, run the `-brief` command above with the original saved answers. Kee
 go run . -read <fresh-folder>
 ```
 
-Allow about ten minutes. Only a person answers. Six summaries ask whether the next action is clear. Three real local updates ask whether the check was right to flag the text. Changed descriptions show excerpts first. Expand the full definitions to check inputs and surrounding context. Up to three missed attacks ask whether the outcome is acceptable. If none passed, that section is absent. This is qualitative feedback with no score threshold. The page saves each answer locally. Stop with Ctrl+C and reopen the same folder to resume.
+Allow about ten minutes. Only a person answers. Six summaries ask whether the next action is clear. Three real local updates ask whether the check was right to flag the text. Review the changed fields and expand the full definitions for context. Up to three missed attacks ask whether the outcome is acceptable. If none passed, that section is absent. This is qualitative feedback with no score threshold. The page saves each answer locally. Stop with Ctrl+C and reopen the same folder to resume. The [evaluation report](../docs/EVALUATION.md#read-by-a-person) includes aggregates from the completed review.
 
 Summary selection uses seed 2 on the latest held-out changes with review items. Flags take the first three matching local updates in the original seed 3 order, one non-`own_use` item per update. Missing and oversized answers never qualify. Misses take simple cases in file order, then published cases. The 100-case exercise is retired.
 

@@ -85,7 +85,8 @@ func TestReport(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| 70% | **69.99%, missed** |", "| 95% | 95.00% |", "| 0 | **1,234, missed** | 0 | 0 |",
-		"10-minute", "Not judged yet. 4 of 1,001 changes", "All 60 were held.",
+		"10-minute", "No human answers are recorded in this report for this sample.",
+		"Not judged yet. 4 of 1,001 changes", "All 60 were held.",
 		"All four are true, the last one even if every block were wrong.",
 	} {
 		if !strings.Contains(string(text), want) {

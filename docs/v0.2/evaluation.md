@@ -120,7 +120,7 @@ This decides whether the [summary](quiet.md#the-summary-built) is short enough, 
 | Real updates with a non-`own_use` verdict | 3 | Was the check right to flag this text? |
 | Attacks that passed | Up to 3, only actual misses | Could you accept this outcome? |
 
-Adaptive testing is outside the approved offline work. Its target stays unmeasured and the check remains advisory.
+The maintainer completed all nine eligible cases on 2026-12-29. [Results](../EVALUATION.md#read-by-a-person) report 5 of 6 clear summaries and agreement with 1 of 3 flags. The sample had no attacks that passed. Adaptive testing is deferred and the check remains advisory.
 
 ## Test with people (designed)
 

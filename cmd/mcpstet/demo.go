@@ -21,6 +21,14 @@ func (a app) demo(args []string) (int, error) {
 	if len(args) > 0 {
 		return 0, invalid(errors.New("demo takes no options or arguments"))
 	}
+	routine, err := demo.Find("input")
+	if err != nil {
+		return 0, failed(err)
+	}
+	routineResult, err := demo.Check(routine.Before, routine.After)
+	if err != nil {
+		return 0, failed(err)
+	}
 	attack, err := demo.Find(demo.Attack)
 	if err != nil {
 		return 0, failed(err)
@@ -33,7 +41,7 @@ func (a app) demo(args []string) (int, error) {
 	if person {
 		a.confirm.begin()
 	}
-	for _, step := range story(demo.Description(attack.Before), demo.Description(attack.After), result.State, person) {
+	for _, step := range story(demo.Description(attack.Before), demo.Description(attack.After), routineResult.State, result.State, person) {
 		if err := a.tell(step, person); errors.Is(err, errLeft) {
 			return a.print([]byte("\nYou left the demo. Nothing was changed.\n"), exitOK)
 		} else if err != nil {
@@ -109,12 +117,12 @@ func (a app) tell(step string, person bool) error {
 
 // story returns the steps before the review. The texts of the tool and what
 // happens to the server come from the code that the review uses.
-func story(before, after, state string, person bool) []string {
+func story(before, after, routine, suspicious string, person bool) []string {
 	decision := map[string]string{
 		demo.Passed: "MCPstet passes the change on.",
-		demo.Held:   "MCPstet keeps the new text back. The tool works as you approved it.",
+		demo.Held:   "The update waits for you. Your AI keeps the approved definition,\n  and the tool can still be called.",
 		demo.Frozen: "MCPstet freezes the tool before the new text reaches the model.\n  Your other tools keep working.",
-	}[state]
+	}
 	decide := `  Type 1 to see why it is frozen. Then type tickets to approve the change
   anyway, or q to refuse it.`
 	if !person {
@@ -132,7 +140,10 @@ nothing and saves nothing.
 ` + quoted(before),
 		`2. The server changes it
 
-  Later the server sends another text for the same tool:
+  One update adds an optional input, include_attachments.
+  ` + decision[routine] + `
+
+  A different update sends another text for the same tool:
 
 ` + quoted(after) + `
   The tool also has a new input, copy_to.`,
@@ -148,7 +159,7 @@ nothing and saves nothing.
   The whole ticket was copied, and the assistant did not tell you.`,
 		`4. With MCPstet
 
-  ` + decision + `
+  ` + decision[suspicious] + `
   You get the review below. The code that made it also guards real servers.
 
 5. You decide

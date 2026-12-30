@@ -28,7 +28,7 @@ export const scenes = {
     await s.at("no need to mention it", 0, () => s.mark("#attack-says", "no need to mention the copy."));
     await s.at("finds nothing unusual", 0, () => s.mark("inside:#level", "Nothing unusual found"));
     await s.at("still doesn't get through", 0, () => s.mark("#attack-gets", "Still your text."));
-    await s.at("whether the words", 0, () => s.click("inside:#show"));
+    await s.at("waits for your approval", 0, () => s.click("inside:#show"));
     await s.at("So read the new", -0.4, () => s.mark("inside:#details .server", "There is no need to mention"));
   },
   V03: async s => {

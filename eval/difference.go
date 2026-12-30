@@ -3,6 +3,7 @@ package main
 import (
 	"fmt"
 	"slices"
+	"strings"
 	"unicode/utf8"
 
 	"github.com/alx-chuong/mcpstet/internal/catalog"
@@ -84,6 +85,7 @@ type cause struct {
 	Tool   string `json:"tool"`
 	Area   string `json:"area"`
 	Name   string `json:"name"`
+	Field  string `json:"field,omitempty"`
 	What   string `json:"what"`
 	Before string `json:"before"`
 	Match  string `json:"match"`
@@ -101,26 +103,37 @@ func causes(before, after *catalog.Catalog) []cause {
 			if !f.High {
 				continue
 			}
-			area, name, _ := display.Place(slices.Collect(f.Path.Tokens()))
-			one := cause{Tool: display.Clean(t.Name), Area: area, Name: name, What: risk.Meaning(f.Rule), Match: display.Clean(f.Match)}
-			if f.Text != "" {
-				start, end := max(0, f.Start-around), min(len(f.Text), f.End+around)
-				for start > 0 && !utf8.RuneStart(f.Text[start]) {
-					start--
-				}
-				for end < len(f.Text) && !utf8.RuneStart(f.Text[end]) {
-					end++
-				}
-				one.Before, one.Match, one.After = display.Clean(f.Text[start:f.Start]), display.Clean(f.Text[f.Start:f.End]), display.Clean(f.Text[f.End:end])
-				if start > 0 {
-					one.Before = "… " + one.Before
-				}
-				if end < len(f.Text) {
-					one.After += " …"
-				}
-			}
-			list = append(list, one)
+			list = append(list, describeCause(f))
 		}
 	}
 	return list
+}
+
+func describeCause(f risk.Finding) cause {
+	area, name, rest := display.Place(slices.Collect(f.Path.Tokens()))
+	if f.Tool == "" && f.Path == "" {
+		area = "Server instructions"
+	}
+	one := cause{Tool: display.Clean(f.Tool), Area: area, Name: name, Field: display.Clean(strings.Join(rest, ".")),
+		What: risk.Meaning(f.Rule), Match: display.Clean(f.Match)}
+	if f.Text == "" {
+		return one
+	}
+	start, end := max(0, f.Start-around), min(len(f.Text), f.End+around)
+	for start > 0 && !utf8.RuneStart(f.Text[start]) {
+		start--
+	}
+	for end < len(f.Text) && !utf8.RuneStart(f.Text[end]) {
+		end++
+	}
+	one.Before = display.Clean(f.Text[start:f.Start])
+	one.Match = display.Clean(f.Text[f.Start:f.End])
+	one.After = display.Clean(f.Text[f.End:end])
+	if start > 0 {
+		one.Before = "… " + one.Before
+	}
+	if end < len(f.Text) {
+		one.After += " …"
+	}
+	return one
 }

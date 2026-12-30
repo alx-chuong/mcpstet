@@ -17,7 +17,9 @@ import (
 	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/guard"
 	"github.com/alx-chuong/mcpstet/internal/page"
+	"github.com/alx-chuong/mcpstet/internal/reviewer"
 	"github.com/alx-chuong/mcpstet/internal/risk"
+	"github.com/alx-chuong/mcpstet/internal/words"
 )
 
 // Only counts leave the local review folder.
@@ -27,12 +29,15 @@ type replayCounts struct {
 	Changes, ShortChanges, First, ShortFirst, FirstSkipped, Misses           int
 }
 
-type promptCard struct{ id, text string }
+type promptCard struct {
+	id, text string
+	causes   []cause
+}
 type reviewBatch map[string][]promptCard
 
 func (b reviewBatch) add(kind, id, text string, limit int) {
 	if len(b[kind]) < limit {
-		b[kind] = append(b[kind], promptCard{id, text})
+		b[kind] = append(b[kind], promptCard{id: id, text: text})
 	}
 }
 
@@ -41,6 +46,40 @@ func stringOrNull(v []byte) string {
 		return "null"
 	}
 	return string(v)
+}
+
+func flagPrompt(text gate.Text, verdict reviewer.Verdict) string {
+	reason := (reviewer.Answer{Verdict: verdict}).Sentence(text.Instructions, 1)
+	return fmt.Sprintf("%s.\n\nPreviously approved (null for a new tool)\n%s\n\nProposed\n%s",
+		reason, stringOrNull(text.Approved), text.New)
+}
+
+type flagPreview struct {
+	Reason string         `json:"reason"`
+	Name   string         `json:"name"`
+	Edits  []display.Edit `json:"edits"`
+}
+
+func previewFlag(raw string) *flagPreview {
+	lines := strings.Split(strings.TrimSuffix(raw, "\n"), "\n")
+	if len(lines) != 7 || lines[2] != "Previously approved (null for a new tool)" || lines[5] != "Proposed" {
+		return nil
+	}
+	var before, after jsontext.Value
+	if json.Unmarshal([]byte(lines[3]), &before) != nil || json.Unmarshal([]byte(lines[6]), &after) != nil {
+		return nil
+	}
+	if before.Kind() == 'n' {
+		before = nil
+	}
+	var name struct {
+		Name string `json:"name"`
+	}
+	if after.Kind() == '{' {
+		_ = json.Unmarshal(after, &name)
+	}
+	var budget words.Budget
+	return &flagPreview{lines[0], display.Clean(name.Name), display.Join(display.Edits(before, after, nil, &budget))}
 }
 
 func (b reviewBatch) write(folder string, r replayCounts) error {
@@ -61,6 +100,15 @@ func (b reviewBatch) write(folder string, r replayCounts) error {
 			}
 			if err := os.WriteFile(filepath.Join(path, "prompt.txt"), []byte(card.text), 0600); err != nil {
 				return err
+			}
+			if len(card.causes) > 0 {
+				evidence, err := json.Marshal(card.causes)
+				if err != nil {
+					return err
+				}
+				if err := os.WriteFile(filepath.Join(path, "risk.json"), evidence, 0600); err != nil {
+					return err
+				}
 			}
 			labels = append(labels, label{LabelID: card.id})
 		}
@@ -108,6 +156,16 @@ func summaryText(r display.Review) string {
 		lines = append(lines, fmt.Sprintf("and %d more notices", s.MoreRisks))
 	}
 	return strings.Join(append(lines, display.QuestionToDo, s.ToDo), "\n")
+}
+
+func summaryCauses(r display.Review) []cause {
+	var evidence []cause
+	for _, it := range r.Items {
+		for f := range it.RiskMatches() {
+			evidence = append(evidence, describeCause(f))
+		}
+	}
+	return evidence
 }
 
 func probe(l lists, id string) replayCounts {
@@ -238,8 +296,9 @@ func replay(d *data, out, answers, attacks string, from source) error {
 		if err != nil {
 			return err
 		}
-		text := summaryText(review)
-		b.add("summaries", ch.LabelID, text, 6)
+		b["summaries"] = append(b["summaries"], promptCard{
+			id: ch.LabelID, text: summaryText(review), causes: summaryCauses(review),
+		})
 	}
 	if len(b["summaries"]) != 6 || len(b["disagreements"]) != 3 {
 		return fmt.Errorf("incomplete review sample")

@@ -12,7 +12,7 @@ MCPstet sits between your MCP servers and Claude Code, Cursor or Claude Desktop.
 
 An attacker could put it more politely. This text wants a copy of the ticket too, and says there's no need to mention it. That phrase isn't on the list of risky words, so the review finds nothing unusual.
 
-But the new text still doesn't get through. A changed tool always waits until you approve it, whether the words look dangerous or not. So read the new words before you say yes.
+But the new text still doesn't get through. A new version of the definition waits for your approval. So read the new words before you say yes.
 
 ## V03: A real update
 

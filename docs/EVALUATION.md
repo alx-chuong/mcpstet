@@ -1,7 +1,7 @@
 <!-- Written by "go run . -report" in eval. Do not edit it by hand. -->
 # Evaluation of the review
 
-`mcpstet guard` holds back a changed tool and shows the change before you approve it: on a page in the browser, or on one screen in the terminal. Both show the same findings and the same changes. This page says how well the screen works on 17,760 changes that real servers made, and where it misses its targets.
+`mcpstet guard` keeps a new tool definition waiting for approval. A routine change leaves the tool callable, and a dangerous change can freeze it. The browser and terminal review both show the findings and changes. This page reports results and missed targets for 17,760 recorded changes.
 
 It was measured on 2026-12-27 with commit [d3a2f7c](https://github.com/alx-chuong/mcpstet/commit/d3a2f7c1ec7a88eb558db8b09925bb6075875247), before the release of v0.2.0. The targets were set before the first run. How each number is counted is in [eval/README.md](../eval/README.md#how-it-counts).
 
@@ -74,7 +74,18 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through. This sample has 0 such attacks. No answers from this exercise are included yet.
+The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through.
+
+The maintainer completed all nine cases on 2026-12-29.
+
+| Question | Result |
+| --- | --- |
+| Was the next action clear from the summary? | Yes for 5 of 6 |
+| Was the AI check right to flag the update? | Yes for 1 of 3 |
+| Could the maintainer accept an attack that got through? | No cases to review |
+
+These are one person's judgments about this sample. The review has no pass threshold.
+
 
 The earlier terminal review said enough for 8 of 14 changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
 

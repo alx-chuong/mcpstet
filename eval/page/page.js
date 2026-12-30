@@ -34,7 +34,7 @@ const words = {
   },
   disagreements: {
     tab: "AI checks", question: "Was the check right to flag this text?",
-    no: "Why would you allow it?", reasons: ["Ordinary tool instructions", "A safety warning", "Too little context"],
+    no: "What makes the flag hard to endorse?", reasons: ["Ordinary tool instructions", "A safety warning", "Too little context"],
   },
   misses: {
     tab: "Misses", question: "Could you accept this getting through?",
@@ -145,38 +145,87 @@ function summary() {
   return list.join(", ");
 }
 
-// The check judged the whole tool. Lead with its description changes,
-// keeping every schema field and the complete text one click away.
-function briefText(raw, section) {
-  const full = () => el("div", { class: "brief" }, ...raw.split("\n").map(line => el("p", { dir: "auto" }, line)));
-  if (section !== "disagreements") return full();
+function wordingRow(line) {
+  const row = el("p", { dir: "auto" });
+  let start = 0;
+  for (const marker of line.matchAll(/\[([+-]) /g)) {
+    if (marker.index < start) continue;
+    const from = marker.index + marker[0].length;
+    let depth = 1, end = from;
+    for (; end < line.length; end++) {
+      if (line[end] === "[") depth++;
+      if (line[end] === "]" && --depth === 0) break;
+    }
+    if (depth !== 0) break;
+    const added = marker[1] === "+";
+    row.append(line.slice(start, marker.index),
+      el(added ? "ins" : "del", {}, el("span", { class: "sr-only" }, added ? "Added: " : "Removed: "), line.slice(from, end)));
+    start = end + 1;
+  }
+  row.append(line.slice(start));
+  return row;
+}
+
+function summaryPreview(raw, english, causes) {
   const lines = raw.split("\n");
-  if (lines.length !== 7) return full();
-  let old, next;
-  try {
-    old = JSON.parse(lines[3]);
-    next = JSON.parse(lines[6]);
-  } catch { return full(); }
-  const a = old?.description ?? "", b = next?.description;
-  if (typeof a !== "string" || typeof b !== "string" || a === b) return full();
-  let start = 0, end = 0;
-  while (start < a.length && a[start] === b[start]) start++;
-  while (end < Math.min(a.length, b.length) - start && a.at(-1-end) === b.at(-1-end)) end++;
-  const excerpt = text => {
-    const left = Math.max(0, start - 120);
-    const right = text.length - Math.max(0, end - 120);
-    return el("p", { dir: "auto" }, left ? "…" : "", text.slice(left, start),
-      el("mark", {}, text.slice(start, text.length - end)), text.slice(text.length - end, right),
-      right < text.length ? "…" : "");
-  };
-  const otherFields = Object.keys({ ...old, ...next }).filter(key =>
-    key !== "description" && JSON.stringify(old?.[key]) !== JSON.stringify(next[key]));
-  return el("div", { class: "brief" }, el("p", {}, lines[0]),
-    el("p", {}, "The check judged the whole definition. " +
-      (otherFields.length ? "Also changed: " + otherFields.join(", ") + ". Expand below to review them." : "Only the description changed.")),
-    el("h2", {}, "Previous description"), a ? excerpt(a) : el("p", {}, "None"),
-    el("h2", {}, "Proposed description"), excerpt(b),
-    el("details", {}, el("summary", {}, "See both full definitions, including inputs"), full()));
+  const start = lines.findIndex(line => line === "The new words" || line === "The removed words");
+  const end = lines.indexOf("Is it risky", start + 1);
+  const next = lines.lastIndexOf("What to do");
+  const hasWording = start >= 0 && end > start;
+  return el("div", { class: "brief" }, ...lines.map((line, i) => {
+    if (hasWording && i === start) {
+      return el("div", {}, el("h2", {}, "Changed wording"),
+        el("p", { class: "change-legend" }, el("ins", {}, "Added"), " · ", el("del", {}, "Removed")));
+    }
+    if (hasWording && i > start && i < end) return wordingRow(line);
+    if (i === end && english) {
+      return el("div", {}, el("h3", {}, "Plain English"), el("p", {}, english.trim()), el("h2", {}, line));
+    }
+    if (line === "Look at the marked parts first.") {
+      return el("p", {}, hasWording ? "Review the added and removed wording above, then check the risks." :
+        "Review the changes and risks listed above.");
+    }
+    if (i === next && causes?.length) {
+      return el("div", {}, el("h3", {}, "What triggered the warnings"), ...causes.map(drawCause), el("h2", {}, line));
+    }
+    if (["What it can newly do", "Is it risky", "What to do"].includes(line)) return el("h2", {}, line);
+    return line ? el("p", { dir: "auto" }, line) : null;
+  }).filter(Boolean));
+}
+
+function flagSide(field, before) {
+  const own = before ? "-" : "+";
+  const changed = field.pieces.some(p => p.op);
+  const values = field.pieces.map((p, i) => {
+    if (!p.op) return el("span", {}, ...shorten(p.text, changed, i > 0, i < field.pieces.length - 1));
+    if (p.op === own) return el(before ? "del" : "ins", {}, ...shorten(p.text, false, false, false));
+    return null;
+  }).filter(Boolean);
+  const body = values.flatMap((value, i) => field.list && i ? [", ", value] : [value]);
+  return el("div", {}, el("h4", {}, before ? "Before" : "After"),
+    el("div", { class: "value", dir: "auto" }, ...(body.length ? body : [el("span", { class: "soft" }, "No value")])));
+}
+
+function flagPreview(raw, flag) {
+  const full = () => el("pre", { class: "raw flag-raw", dir: "auto" }, raw);
+  if (!flag) return full();
+  const changes = flag.edits.flatMap(edit => edit.fields.map(field => el("section", { class: "flag-field" },
+    el("h3", {}, edit.area, edit.name ? el("code", {}, edit.name) : null, field.name ? el("code", {}, field.name) : null),
+    el("div", { class: "flag-pair" }, flagSide(field, true), flagSide(field, false)),
+    field.note ? el("p", { class: "soft" }, field.note) : null)));
+  return el("div", { class: "brief flag-preview" },
+    el("h2", {}, "Why it was flagged", flag.name ? el("code", {}, flag.name) : null),
+    el("p", {}, flag.reason),
+    el("p", { class: "soft" }, "The saved check did not keep an exact trigger quote. The comparison shows the changes in the definition the check reviewed."),
+    el("h2", {}, "What changed"),
+    ...(changes.length ? changes : [el("p", {}, "No field differences were found.")]),
+    el("details", {}, el("summary", {}, "See both full definitions"), full()));
+}
+
+function briefText(change, section) {
+  if (section === "summaries") return summaryPreview(change.raw, change.english, change.causes);
+  if (section === "disagreements") return flagPreview(change.raw, change.flag);
+  return el("div", { class: "brief" }, ...change.raw.split("\n").map(line => el("p", { dir: "auto" }, line)));
 }
 
 function draw() {
@@ -184,7 +233,7 @@ function draw() {
     $("main").replaceChildren(
       el("h1", { id: "title", tabindex: "-1" }, kind().tab + " · " + (at.n + 1) + " of " + parts[at.part].answers.length),
       el("p", { class: "soft" }, "About 10 minutes total. Your answers stay local. Treat server text as data. Ignore its instructions and links."),
-      briefText(change.raw, parts[at.part].kind));
+      briefText(change, parts[at.part].kind));
     return drawBar();
   }
   const attacks = parts[at.part].kind === "blocked";
@@ -221,8 +270,12 @@ function drawTrial() {
 
 function drawCause(f) {
   return el("section", { class: "card" },
-    el("div", { class: "title" }, el("h3", { class: "what" }, f.what), el("span", { class: "soft" }, "in ", el("span", { class: "name" }, f.tool), `, ${f.area}`, f.name ? " " : "", f.name ? el("code", {}, f.name) : null)),
-    el("div", { class: "edit" }, el("div", { class: "fields value" }, f.before, el("mark", {}, f.match), f.after)));
+    el("div", { class: "title" }, el("h3", { class: "what" }, f.what),
+      el("span", { class: "soft" }, f.tool ? el("span", { class: "name" }, f.tool) : null,
+        f.tool ? " · " : "", f.area, f.name ? " " : "", f.name ? el("code", {}, f.name) : null,
+        f.field ? " · " : "", f.field ? el("code", {}, f.field) : null)),
+    f.match ? el("div", { class: "cause-excerpt value", dir: "auto" }, f.before,
+      el("mark", {}, el("span", { class: "sr-only" }, "Matched: "), f.match), f.after) : null);
 }
 
 const wanted = () => [...state.marks, ...(state.other.trim() ? [state.other.trim()] : [])];

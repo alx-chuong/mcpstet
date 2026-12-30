@@ -101,9 +101,11 @@ func (p *questionList) file() string { return filepath.Join(p.folder, "labels.js
 // item is everything about one change but the review, which the reader asks
 // for later.
 type item struct {
-	Cards  []card  `json:"cards"`
-	Causes []cause `json:"causes"`
-	Raw    string  `json:"raw"`
+	Cards   []card       `json:"cards"`
+	Causes  []cause      `json:"causes"`
+	Raw     string       `json:"raw"`
+	Flag    *flagPreview `json:"flag,omitempty"`
+	English string       `json:"english,omitempty"`
 }
 
 // review is what the page of MCPstet shows about a change.
@@ -130,7 +132,28 @@ func (p *questionList) item(n int) (item, error) {
 	switch p.Kind {
 	case "summaries", "disagreements", "misses":
 		raw, err := os.ReadFile(filepath.Join(p.changes[n], "prompt.txt"))
-		return item{Raw: string(raw)}, err
+		if err != nil {
+			return item{}, err
+		}
+		it := item{Raw: string(raw)}
+		if p.Kind == "disagreements" {
+			it.Flag = previewFlag(it.Raw)
+		}
+		if p.Kind == "summaries" {
+			english, err := os.ReadFile(filepath.Join(p.changes[n], "english.txt"))
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return item{}, err
+			}
+			it.English = string(english)
+			evidence, err := os.ReadFile(filepath.Join(p.changes[n], "risk.json"))
+			if err == nil {
+				err = json.Unmarshal(evidence, &it.Causes)
+			}
+			if err != nil && !errors.Is(err, fs.ErrNotExist) {
+				return item{}, err
+			}
+		}
+		return it, nil
 	}
 	raw, err := os.ReadFile(filepath.Join(p.changes[n], "1-difference.txt"))
 	if err != nil {

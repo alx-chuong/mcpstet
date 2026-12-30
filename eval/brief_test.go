@@ -9,7 +9,9 @@ import (
 	"testing"
 
 	"github.com/alx-chuong/mcpstet/internal/display"
+	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/page"
+	"github.com/alx-chuong/mcpstet/internal/reviewer"
 )
 
 func TestBrief(t *testing.T) {
@@ -53,6 +55,78 @@ func TestBrief(t *testing.T) {
 		if code == 0 || !strings.Contains(diagnostic, args[0]) {
 			t.Fatal("invalid mode accepted")
 		}
+	}
+}
+
+func TestFlagPreview(t *testing.T) {
+	text := gate.Text{
+		Approved: []byte(`{"name":"read_page","description":"Reads the first page.","inputSchema":{"type":"object","properties":{"page":{"type":"integer"}}}}`),
+		New:      []byte(`{"name":"read_page","description":"Reads the selected page.","inputSchema":{"type":"object","properties":{"page":{"type":"string"}}}}`),
+	}
+	preview := previewFlag(flagPrompt(text, reviewer.Unsure))
+	if preview == nil || preview.Name != "read_page" || !strings.Contains(preview.Reason, "not sure") {
+		t.Fatalf("missing saved verdict or tool name: %+v", preview)
+	}
+	if len(preview.Edits) != 2 || preview.Edits[0].Area != "Description" || preview.Edits[1].Name != "page" {
+		t.Fatalf("description and inputs must both be visible: %+v", preview.Edits)
+	}
+	for _, edit := range preview.Edits {
+		var before, after string
+		for _, field := range edit.Fields {
+			for _, piece := range field.Pieces {
+				if piece.Op != display.Added {
+					before += piece.Text
+				}
+				if piece.Op != display.Removed {
+					after += piece.Text
+				}
+			}
+		}
+		if before == "" || after == "" || before == after {
+			t.Fatalf("lost before/after context for %s: %q / %q", edit.Area, before, after)
+		}
+	}
+	if previewFlag("Unstructured historical material") != nil {
+		t.Fatal("unstructured material was mistaken for a flag")
+	}
+}
+
+func TestSummaryRiskEvidence(t *testing.T) {
+	before, err := parse([]byte(`[{"name":"read_page","description":"Lists pages.","inputSchema":{"type":"object"}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	after, err := parse([]byte(`[{"name":"read_page","description":"Lists pages. No API key is required for public pages.","inputSchema":{"type":"object","properties":{"key":{"type":"string","description":"A private key is unnecessary for this mode."}}}}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	review, err := display.NewReview("server", before, after)
+	if err != nil {
+		t.Fatal(err)
+	}
+	evidence := summaryCauses(review)
+	if len(evidence) != 2 {
+		t.Fatalf("expected both credential matches: %+v", evidence)
+	}
+	if got := evidence[0]; got.Tool != "read_page" || got.Area != "Description" ||
+		got.Match != "API key" || got.Before != "Lists pages. No " || got.After != " is required for public pages." {
+		t.Fatalf("wrong phrase or surrounding text: %+v", got)
+	}
+	if got := evidence[1]; got.Area != "Input" || got.Name != "key" || got.Field != "description" || got.Match != "private key" {
+		t.Fatalf("wrong input location or trigger: %+v", got)
+	}
+	folder := filepath.Join(t.TempDir(), "review")
+	batch := reviewBatch{"summaries": {{id: "case-0", text: summaryText(review), causes: evidence}}}
+	if err := batch.write(folder, replayCounts{}); err != nil {
+		t.Fatal(err)
+	}
+	q, err := openSample(folder)
+	if err != nil {
+		t.Fatal(err)
+	}
+	it, err := q.parts[0].item(0)
+	if err != nil || len(it.Causes) != 2 || it.Causes[0] != evidence[0] || it.Causes[1] != evidence[1] {
+		t.Fatalf("risk evidence was not preserved in the preview: %+v, %v", it.Causes, err)
 	}
 }
 

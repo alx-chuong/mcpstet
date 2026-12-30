@@ -1,7 +1,7 @@
 <!-- Written by "go run . -report" in eval. Do not edit it by hand. -->
 # Evaluation of the review
 
-`mcpstet guard` holds back a changed tool and shows the change before you approve it: on a page in the browser, or on one screen in the terminal. Both show the same findings and the same changes. This page says how well the screen works on {{n .All.Count}} changes that real servers made, and where it misses its targets.
+`mcpstet guard` keeps a new tool definition waiting for approval. A routine change leaves the tool callable, and a dangerous change can freeze it. The browser and terminal review both show the findings and changes. This page reports results and missed targets for {{n .All.Count}} recorded changes.
 
 It was measured on {{.R.Date}} with commit [{{short .R.Commit}}](https://github.com/alx-chuong/mcpstet/commit/{{.R.Commit}}), before the release of v0.2.0. The targets were set before the first run. How each number is counted is in [eval/README.md](../eval/README.md#how-it-counts).
 
@@ -58,7 +58,20 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through. {{with .Replay}}This sample has {{.Misses}} such attacks. {{end}}No answers from this exercise are included yet.
+The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through.
+{{if and .Replay (eq .Replay.Source "91117bca1b7903269ef31a3cd14a3aac83ebcae62d3d1c20ca147d4b3fc260b4")}}
+The maintainer completed all nine cases on 2026-12-29.
+
+| Question | Result |
+| --- | --- |
+| Was the next action clear from the summary? | Yes for 5 of 6 |
+| Was the AI check right to flag the update? | Yes for 1 of 3 |
+| Could the maintainer accept an attack that got through? | No cases to review |
+
+These are one person's judgments about this sample. The review has no pass threshold.
+{{else}}
+{{with .Replay}}This sample has {{.Misses}} attacks that got through. {{end}}No human answers are recorded in this report for this sample.
+{{- end}}
 
 The earlier terminal review said enough for {{.Enough}} of {{.Earlier}} changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
 

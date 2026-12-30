@@ -31,6 +31,17 @@ nav, .steps { display: flex; gap: .5rem; }
 .brief { overflow-wrap: anywhere; max-width: 72ch; }
 .brief p { margin: .4rem 0; white-space: pre-wrap; }
 .brief p:first-child, .brief p:has(+ p:empty) { font-weight: 600; }
+.brief h2 { margin: 1rem 0 .35rem; }
+.brief h3 { font-size: 1rem; margin: .75rem 0 .25rem; }
+.sr-only { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.change-legend { color: var(--soft); }
+.flag-preview { max-width: none; }
+.flag-preview h2, .flag-field h3 { display: flex; align-items: baseline; gap: .25rem .5rem; flex-wrap: wrap; }
+.flag-field { border: 1px solid var(--line); border-radius: .5rem; background: var(--card); padding: .75rem; margin: .75rem 0; }
+.flag-field h3, .flag-field h4 { margin: 0 0 .25rem; }
+.flag-field h4 { font-size: .875rem; color: var(--soft); }
+.flag-pair { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 1rem; }
+.flag-raw { white-space: pre-wrap; overflow-wrap: anywhere; }
 nav { flex-wrap: wrap; }
 nav button { border-color: transparent; background: none; color: var(--soft); }
 nav button[aria-current] { color: var(--text); font-weight: 600; background: var(--page); }
@@ -49,6 +60,7 @@ main > .soft { margin: 0 0 1.25rem; }
 .card { background: var(--card); border: 1px solid var(--line); border-radius: .75rem; margin: 0 0 1rem; overflow: hidden; }
 .card > .title { padding: .75rem 1rem; border-bottom: 1px solid var(--line); display: flex; flex-wrap: wrap; align-items: baseline; gap: .25rem .6rem; }
 .card h3 { font-size: 1rem; margin: 0; }
+.cause-excerpt { padding: .75rem 1rem; }
 .what::first-letter { text-transform: uppercase; }
 code, .name { font-family: var(--mono); font-size: .9em; overflow-wrap: anywhere; }
 .tag { font-size: .8rem; font-weight: 600; border-radius: 1rem; padding: .05rem .6rem; background: var(--page); border: 1px solid var(--line); }
@@ -87,6 +99,7 @@ kbd { font: .75rem var(--mono); border: 1px solid currentColor; border-radius: .
 .error { color: light-dark(#a3211b, #ff9a94); font-weight: 600; }
 #status { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); margin: 0; }
 @media (max-width: 40rem) {
+  .flag-pair { grid-template-columns: 1fr; gap: .6rem; }
   .steps { flex: 1; } .steps select { flex: 1; min-width: 0; }
   .edit { grid-template-columns: 1fr; } .edit > button { grid-row: auto; grid-column: 1; justify-self: start; }
   kbd { display: none; }

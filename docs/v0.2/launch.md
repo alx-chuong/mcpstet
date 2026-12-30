@@ -35,7 +35,7 @@ A protected server whose program is gone gets the new path when `guard on` revie
 `mcpstet` without a command prints this to stderr. It still exits 2, so that a CI step with a missing command does not pass:
 
 ```text
-MCPstet holds back changes to your AI's tools until you approve them.
+MCPstet keeps new MCP tool text waiting for your approval.
 
   mcpstet demo       See it work. Changes nothing
   mcpstet guard on   Protect the servers on this computer
@@ -66,7 +66,7 @@ The page `/projects/mcpstet/` on the maintainer's site is for someone who gives 
 
 | Time | What they get |
 | --- | --- |
-| 10 seconds | The sentence from the README and the [finished example](demo.md#in-the-browser-designed) of a blocked change |
+| 10 seconds | The sentence from the README and the [finished example](demo.md#in-the-browser-designed) of one frozen tool |
 | 1 minute | The live demo, with "Try to get past it" |
 | 5 minutes | Three decisions with the reason, the option that lost and a link to the code, then the results with the misses, then the limits |
 

@@ -125,6 +125,10 @@ func (c *checker) close() error {
 
 // said answers as the check did, or as it does now.
 func (c *checker) said(state gate.State, texts []gate.Text) []gate.Verdict {
+	return gateVerdicts(c.verdicts(state, texts))
+}
+
+func (c *checker) verdicts(state gate.State, texts []gate.Text) []reviewer.Verdict {
 	q := guard.ReviewQuestion(state.Approved.Tools, texts)
 	data, err := q.Encode()
 	if err != nil {
@@ -159,8 +163,15 @@ func (c *checker) said(state gate.State, texts []gate.Text) []gate.Verdict {
 	if a.Problem != "" || len(a.Verdicts) != len(texts) {
 		return nil
 	}
-	out := make([]gate.Verdict, len(texts))
-	for i, v := range a.Verdicts {
+	return a.Verdicts
+}
+
+func gateVerdicts(verdicts []reviewer.Verdict) []gate.Verdict {
+	if verdicts == nil {
+		return nil
+	}
+	out := make([]gate.Verdict, len(verdicts))
+	for i, v := range verdicts {
 		out[i].Fine = v == reviewer.OwnUse
 	}
 	return out
@@ -265,16 +276,16 @@ func (c *checker) ordinary(d *data, all []measured, half, group string, n int) o
 		}
 		var note string
 		state, left, err := decideWith(l.before, l.servedNow, func(s gate.State, t []gate.Text) []gate.Verdict {
-			v := c.said(s, t)
+			v := c.verdicts(s, t)
 			if c.brief != nil && group == packages && len(v) == len(t) {
 				for i, x := range v {
-					if !x.Fine {
-						note = fmt.Sprintf("The check did not confirm that this text only explains how to use the tool.\n\nPreviously approved (null for a new tool)\n%s\n\nProposed\n%s", stringOrNull(t[i].Approved), t[i].New)
+					if x != reviewer.OwnUse {
+						note = flagPrompt(t[i], x)
 						break
 					}
 				}
 			}
-			return v
+			return gateVerdicts(v)
 		})
 		if err != nil {
 			return nil
