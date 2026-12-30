@@ -73,7 +73,7 @@ These are one person's judgments about this sample. The review has no pass thres
 {{with .Replay}}This sample has {{.Misses}} attacks that got through. {{end}}No human answers are recorded in this report for this sample.
 {{- end}}
 
-The earlier terminal review said enough for {{.Enough}} of {{.Earlier}} changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
+The planned 100-change reading stopped on 2026-12-23. The earlier terminal review said enough for {{.Enough}} of {{.Earlier}} changes. Those [original answers](../eval/first-readings.jsonl) informed the browser review and are separate from the ten-minute exercise.
 
 {{with .Replay}}## Offline replay
 

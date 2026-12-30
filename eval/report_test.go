@@ -87,6 +87,7 @@ func TestReport(t *testing.T) {
 		"| 70% | **69.99%, missed** |", "| 95% | 95.00% |", "| 0 | **1,234, missed** | 0 | 0 |",
 		"10-minute", "No human answers are recorded in this report for this sample.",
 		"Not judged yet. 4 of 1,001 changes", "All 60 were held.",
+		"The planned 100-change reading stopped on 2026-12-23.",
 		"All four are true, the last one even if every block were wrong.",
 	} {
 		if !strings.Contains(string(text), want) {
@@ -109,7 +110,7 @@ func TestReport(t *testing.T) {
 			t.Errorf("no %q in\n%s", want, text)
 		}
 	}
-	if strings.Contains(string(text), "not done yet") || strings.Contains(string(text), "Not judged") {
+	if strings.Contains(string(text), "Not judged") {
 		t.Errorf("%s", text)
 	}
 

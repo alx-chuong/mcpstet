@@ -95,14 +95,17 @@ Summary selection uses seed 2 on the latest held-out changes with review items. 
 
 ## Publish
 
-[docs/EVALUATION.md](../docs/EVALUATION.md) is made from the files in this folder, so nobody types a number:
+[docs/EVALUATION.md](../docs/EVALUATION.md) is generated from the files in this folder:
 
 | File | Holds |
 | --- | --- |
 | `results.json` | The published run. It names the commit, which must have no local changes |
 | `replay.json` | Counts only from the offline replay, tied to the historical run |
+| `report.md` | Report template and aggregate judgments for the completed ten-minute review |
 | `verdicts.jsonl` | The verdicts, from `sample/blocked/labels.jsonl` |
 | `first-readings.jsonl` | The 14 answers about the terminal review, from `-seed 1`. They led to the page and are finished |
+
+The stopped 100-change review had no published answer file.
 
 ```sh
 go run . -report    # writes docs/EVALUATION.md again

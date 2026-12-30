@@ -87,7 +87,7 @@ The maintainer completed all nine cases on 2026-12-29.
 These are one person's judgments about this sample. The review has no pass threshold.
 
 
-The earlier terminal review said enough for 8 of 14 changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
+The planned 100-change reading stopped on 2026-12-23. The earlier terminal review said enough for 8 of 14 changes. Those [original answers](../eval/first-readings.jsonl) informed the browser review and are separate from the ten-minute exercise.
 
 ## Offline replay
 

@@ -17,7 +17,7 @@ An agent never fills in a result of a person. A failed check gets a fix or a kno
 | First use by someone else | [First use](#first-use-by-someone-else) | |
 | Installing | [Install](#install), one package manager on Windows and one on macOS | |
 
-The [8f evaluation](../EVALUATION.md#read-by-a-person) includes all nine human judgments and preserves the older verdicts. Adaptive testing remains unmeasured. Check that the AI review remains advisory by running `go test ./internal/guard -run '^TestNoBuildLetsTheCheckDecide$'` on the release candidate.
+The [8f evaluation](../EVALUATION.md#read-by-a-person) includes all nine human judgments from the exercise that replaced the 100 readings. The [historical freeze verdicts](../EVALUATION.md#blocked-changes) are also in the report. Adaptive testing remains unmeasured. Check that the AI review remains advisory by running `go test ./internal/guard -run '^TestNoBuildLetsTheCheckDecide$'` on the release candidate.
 
 ## Before the checks
 
