@@ -132,7 +132,7 @@ export function facts(e, data) {
     ["A project's .cursor/mcp.json isn't covered.", readme.includes("leaves a project's shared\n`.cursor/mcp.json` alone")],
     ["Programs that act as you", true],
     ["Any program on your account could change your approvals.", readme.includes("Any program that runs as you can change your approvals")],
-    ["An AI that controls your browser could press Approve.", readme.includes("An AI agent or an extension that controls your browser can press `Approve`")],
+    ["An AI that controls your browser could press Approve.", readme.includes("An AI agent or an extension that controls\n  your browser can then press `Approve`")],
     ["Moving MCPstet", true],
     ["Run \"mcpstet guard off --all\" before you move or delete it, or your servers can't start.", readme.includes("run `mcpstet guard off --all`, or the servers cannot\nstart")],
     ["17,760 recorded changes", n.changes === "17,760"],
