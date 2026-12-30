@@ -2,14 +2,13 @@ package agent
 
 import (
 	"bufio"
+	"context"
 	"encoding/json/jsontext"
 	jsonv2 "encoding/json/v2"
 	"errors"
 	"fmt"
 	"io"
 	"slices"
-
-	"github.com/alx-chuong/mcpstet/internal/display"
 )
 
 // Service is MCPstet's own MCP server.
@@ -22,6 +21,14 @@ type Service struct {
 	// Hold offers the tool that holds back what the AI check let through. There
 	// is such a thing only if the check may decide.
 	Hold bool
+
+	// Waiting counts held changes across all stored servers, even those no
+	// longer in the app settings. Screen means a browser can open here.
+	Waiting func() (bool, error)
+	Screen  bool
+	// StartReview returns open, nothing or failed and a channel closed on exit.
+	// Cancelling the context ends the review.
+	StartReview func(context.Context) (string, <-chan struct{})
 }
 
 const (
@@ -45,9 +52,12 @@ const (
 )
 
 type message struct {
-	ID     jsontext.Value `json:"id"`
-	Method string         `json:"method"`
-	Params jsontext.Value `json:"params"`
+	Version string         `json:"jsonrpc"`
+	Result  jsontext.Value `json:"result"`
+	Error   jsontext.Value `json:"error"`
+	ID      jsontext.Value `json:"id"`
+	Method  string         `json:"method"`
+	Params  jsontext.Value `json:"params"`
 }
 
 type reply struct {
@@ -106,6 +116,13 @@ func (s Service) tools() []tool {
 		InputSchema: jsontext.Value(`{"type":"object","properties":{"server":{"type":"string","description":"The server's id from mcpstet_status"}},"required":["server"],"additionalProperties":false}`),
 		Annotations: harmless,
 		answer:      Service.changes,
+	}, {
+		Name:        reviewTool,
+		Title:       "Ask to open the review",
+		Description: "When the user wants to decide about waiting changes, ask them to open the review in their browser. Only the user can decide there.",
+		InputSchema: jsontext.Value(`{"type":"object","properties":{},"additionalProperties":false}`),
+		Annotations: jsontext.Value(`{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}`),
+		// The session handles this tool because the app must answer first.
 	}}
 	if s.Hold {
 		list = append(list, tool{
@@ -132,34 +149,29 @@ func (s Service) tools() []tool {
 
 // Serve answers one message for each line until the app closes its end.
 func (s Service) Serve(in io.Reader, out io.Writer) error {
+	session := &session{Service: s, out: out}
+
 	lines := bufio.NewScanner(in)
 	lines.Buffer(nil, maxLine)
 	for lines.Scan() {
 		if len(lines.Bytes()) == 0 {
 			continue
 		}
-		answer := s.handle(lines.Bytes())
-		if answer == nil {
-			continue
-		}
-		data, err := display.Marshal(answer, maxMessage)
-		if err != nil {
-			return err
-		}
-		if _, err := out.Write(data); err != nil {
-			return err
+		if session.receive(lines.Bytes()) != nil {
+			break
 		}
 	}
+	session.close()
 	if err := lines.Err(); errors.Is(err, bufio.ErrTooLong) {
 		return fmt.Errorf("a message is longer than %d MiB", maxLine>>20)
 	} else if err != nil {
 		return err
 	}
-	return nil
+	return session.err
 }
 
 // handle returns the reply to a message, or nil if it needs none.
-func (s Service) handle(line []byte) *reply {
+func (s *session) handle(line []byte) any {
 	r := &reply{Version: "2.0", ID: jsontext.Value("null")}
 	fail := func(code int, text string) *reply {
 		r.Error = &problem{code, text}
@@ -176,6 +188,14 @@ func (s Service) handle(line []byte) *reply {
 				return fail(codeInvalid, "This is not a request.")
 			}
 			return fail(codeParse, "This is not valid JSON.")
+		}
+	}
+	if broken == nil && m.Version == "2.0" {
+		if m.Method == "notifications/cancelled" && m.ID == nil {
+			return s.cancelCall(m.Params)
+		}
+		if m.Method == "" && m.ID != nil {
+			return s.answerForm(m, line)
 		}
 	}
 	switch {
@@ -197,6 +217,7 @@ func (s Service) handle(line []byte) *reply {
 		if jsonv2.Unmarshal(m.Params, &p) != nil || !slices.Contains(protocols, p.Version) {
 			p.Version = protocols[0]
 		}
+		s.forms = supportsForms(m.Params, p.Version)
 		r.Result = map[string]any{
 			"protocolVersion": p.Version,
 			"capabilities":    map[string]any{"tools": map[string]any{}},
@@ -220,7 +241,13 @@ func (s Service) handle(line []byte) *reply {
 		if i < 0 {
 			return fail(codeArguments, "There is no such tool.")
 		}
-		r.Result = result(tools[i].answer(s, p.Arguments))
+		if p.Name == reviewTool {
+			if m.Version != "2.0" || m.Result != nil || m.Error != nil || (p.Arguments != nil && p.Arguments.Kind() != '{') || read(p.Arguments, &struct{}{}) != nil {
+				return fail(codeArguments, string(noArguments))
+			}
+			return s.ask(r)
+		}
+		r.Result = result(tools[i].answer(s.Service, p.Arguments))
 	default:
 		return fail(codeNoMethod, "MCPstet does not have this method.")
 	}

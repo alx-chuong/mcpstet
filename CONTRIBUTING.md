@@ -81,9 +81,9 @@ If you change `eval` or a package that it imports, also run `go vet ./...` and
 | `internal/risk` | Fixed patterns for dangerous text |
 | `internal/release` | Which package a command starts, the date that keeps new releases waiting, and what npm says about versions and security holes. No I/O |
 | `internal/ability` | What a new or changed tool can newly do, by fixed rules. No I/O |
-| `internal/guard` | Starts servers, passes messages and stores approvals |
+| `internal/guard` | Starts servers, passes messages, stores approvals and starts the review with fixed arguments |
 | `internal/reviewer` | The question, the prompt and the strict check of the AI check's answer. No I/O |
-| `internal/agent` | The MCP server that tells the user's AI what waits, in fixed words. No I/O of its own |
+| `internal/agent` | The MCP server that tells the user's AI what waits and asks whether to open the review. No file, process or network access of its own |
 | `internal/clients` | The settings of Claude Code, Claude Desktop and Cursor |
 | `internal/jsonedit` | Changes one JSON value and keeps every other byte |
 | `internal/files` | Replaces files that other programs have open |

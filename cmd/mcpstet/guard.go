@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"errors"
 	"flag"
 	"fmt"
@@ -151,6 +152,10 @@ func (a app) guard(args []string) (int, error) {
 		}
 	default:
 		return 0, invalid(fmt.Errorf("unknown command %q; run mcpstet guard --help", "guard "+command))
+	}
+	// Internal child command only. No other options or server names.
+	if command == "review" && len(rest) == 1 && rest[0] == "--from-app" {
+		return a.reviewFromApp(guard.IDs()), nil
 	}
 	in, err := parseGuard(command, rest)
 	if errors.Is(err, flag.ErrHelp) {
@@ -1417,6 +1422,37 @@ func statusOf(s configured) serverStatus {
 func deciding() bool {
 	check, err := guard.ReadCheck()
 	return err == nil && check.Decides && !check.Off()
+}
+
+// reviewWaiting counts the same decisions as guard review, including servers
+// gone from the settings. Unlike waiting it never tidies an interrupted review.
+func reviewWaiting() (bool, error) {
+	ids, err := guard.IDs()
+	if err != nil {
+		return false, err
+	}
+	// A readable change is enough to ask. Only say nothing waits if every
+	// stored server could be checked.
+	for _, id := range ids {
+		state, _, readErr := stateOf(id)
+		if readErr != nil {
+			err = readErr
+			continue
+		}
+		if len(state.Parts()) != 0 {
+			return true, nil
+		}
+	}
+	return false, err
+}
+
+func startReview(ctx context.Context) (string, <-chan struct{}) {
+	if ctx.Err() == nil {
+		if review, err := guard.StartReview(); err == nil {
+			return review.Await(ctx)
+		}
+	}
+	return "failed", nil
 }
 
 // holdBack turns off a tool of a server, or its instructions if tool is "", if

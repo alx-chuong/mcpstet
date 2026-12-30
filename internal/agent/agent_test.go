@@ -402,13 +402,17 @@ func TestProtocol(t *testing.T) {
 	}
 }
 
-// Each tool says that it only reads, and only these exist.
+// With Hold off, only opening the review can have side effects.
 func TestToolsOnlyRead(t *testing.T) {
-	for text, want := range map[bool][]string{false: {"mcpstet_status", "mcpstet_changes"}, true: {"mcpstet_status", "mcpstet_changes", "mcpstet_text"}} {
+	for text, want := range map[bool][]string{false: {"mcpstet_status", "mcpstet_changes", "mcpstet_review"}, true: {"mcpstet_status", "mcpstet_changes", "mcpstet_review", "mcpstet_text"}} {
 		var names []string
 		for _, tool := range (Service{Text: text}).tools() {
 			names = append(names, tool.Name)
-			if !bytes.Equal(tool.Annotations, harmless) || !tool.InputSchema.IsValid() || tool.Description == "" {
+			wantAnnotations := harmless
+			if tool.Name == "mcpstet_review" {
+				wantAnnotations = []byte(`{"readOnlyHint":false,"destructiveHint":false,"idempotentHint":false,"openWorldHint":false}`)
+			}
+			if !bytes.Equal(tool.Annotations, wantAnnotations) || !tool.InputSchema.IsValid() || tool.Description == "" {
 				t.Errorf("%+v", tool)
 			}
 		}
@@ -449,11 +453,11 @@ func TestHoldTool(t *testing.T) {
 		}
 		return strings.Join(out, " ")
 	}
-	if names() != "mcpstet_status mcpstet_changes" {
+	if names() != "mcpstet_status mcpstet_changes mcpstet_review" {
 		t.Error(names())
 	}
 	s.Hold = true
-	if names() != "mcpstet_status mcpstet_changes mcpstet_hold" {
+	if names() != "mcpstet_status mcpstet_changes mcpstet_review mcpstet_hold" {
 		t.Error(names())
 	}
 	for arguments, want := range map[string]string{

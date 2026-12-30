@@ -100,12 +100,15 @@ func (d decision) version() string {
 }
 
 // fromStart says how to get out of files that cannot be read.
-func fromStart(err error, label string) error {
+func (r *reviewing) fromStart(err error, label string) error {
+	if r.session != nil {
+		return failed(errors.New("the saved files could not be read. Run mcpstet guard review in a terminal for details"))
+	}
 	return failed(fmt.Errorf("%w; run mcpstet guard on %s to review it from the start", err, label))
 }
 
 // waiting returns what waits for one server, the frozen parts first.
-func waiting(id, label string) ([]decision, error) {
+func (r *reviewing) waiting(id, label string) ([]decision, error) {
 	store, err := guard.Open(id)
 	if err != nil {
 		return nil, failed(err)
@@ -113,18 +116,18 @@ func waiting(id, label string) ([]decision, error) {
 	defer store.Close()
 	held, err := store.Held()
 	if err != nil {
-		return nil, fromStart(err, label)
+		return nil, r.fromStart(err, label)
 	}
 	if held.Count() == 0 {
 		return nil, nil
 	}
 	approved, rawApproved, err := store.Approved()
 	if err != nil {
-		return nil, fromStart(err, label)
+		return nil, r.fromStart(err, label)
 	}
 	recorded, err := store.Found()
 	if err != nil {
-		return nil, fromStart(err, label)
+		return nil, r.fromStart(err, label)
 	}
 	state := store.Passed(gate.State{Approved: approved, Held: held.Held, Found: recorded, Verdicts: gate.Verdicts{}})
 	parts := state.Parts()
@@ -157,6 +160,8 @@ func waiting(id, label string) ([]decision, error) {
 		d.loaders = newLoaders(sub)
 		notes := partlyNote(d.loaders)
 		switch {
+		case d.frozen && r.session != nil:
+			notes = append(notes, display.Note{Detail: true, Text: "Frozen until you approve in a review started from a terminal."})
 		case d.frozen:
 			notes = append(notes, display.FrozenNote(label))
 		case d.others:
@@ -212,6 +217,8 @@ func rowText(s display.Summary) display.Sentence {
 // reviewing is one run of guard review.
 type reviewing struct {
 	app
+	// session is non-nil only for a page started from an app.
+	session context.Context
 	// ids are all protected servers, and chosen the ones to review.
 	ids, chosen []string
 	code        int
@@ -250,8 +257,11 @@ func labelAmong(ids []string, id string) string {
 func (r *reviewing) load() []decision {
 	var all []decision
 	for _, id := range r.chosen {
+		if r.session != nil && r.session.Err() != nil {
+			break
+		}
 		label := r.labelOf(id)
-		ds, err := waiting(id, label)
+		ds, err := r.waiting(id, label)
 		if err != nil {
 			if !r.failed[id] {
 				r.failed[id] = true
@@ -272,7 +282,7 @@ func urgency(l display.Level) int {
 // again returns the decision as it is now, or false if it is gone or cannot
 // be read, which it reports.
 func (r *reviewing) again(d decision) (decision, bool) {
-	read := waiting
+	read := r.waiting
 	if d.passed {
 		read = passedOf
 	}
@@ -289,6 +299,10 @@ func (r *reviewing) again(d decision) (decision, bool) {
 		return d, false
 	}
 	return ds[i], true
+}
+
+func (a app) reviewing(ids, chosen []string) *reviewing {
+	return &reviewing{app: a, ids: ids, chosen: chosen, failed: map[string]bool{}, done: map[string]happened{}, took: map[string]page.Version{}, turnedOff: map[string]bool{}}
 }
 
 func (a app) guardReview(in guardInput) (int, error) {
@@ -309,7 +323,7 @@ func (a app) guardReview(in guardInput) (int, error) {
 			return 0, invalid(fmt.Errorf("%d servers are named %s; use one of these instead: %s", len(chosen), name, strings.Join(chosen, ", ")))
 		}
 	}
-	r := &reviewing{app: a, ids: ids, chosen: chosen, failed: map[string]bool{}, done: map[string]happened{}, took: map[string]page.Version{}, turnedOff: map[string]bool{}}
+	r := a.reviewing(ids, chosen)
 	if in.seen {
 		id := chosen[0]
 		found, err := a.reviewSeen(id, r.labelOf(id), page.About{Command: page.GuardSeen, App: appName(appOf(id)), Number: 1, Of: 1})
@@ -378,7 +392,12 @@ func (r *reviewing) inTurn(ds []decision) {
 // list puts what waits into the groups of the list. What was decided in this
 // run stays there, with what happened.
 func (r *reviewing) list(ds []decision) page.List {
-	var l page.List
+	versions, checked := r.otherRows()
+	return r.listWithRows(ds, versions, checked)
+}
+
+func (r *reviewing) listWithRows(ds []decision, versions []page.Version, checked checkedRows) page.List {
+	l := page.List{Versions: versions, Uses: checked.uses, Off: checked.off}
 	frozen, instructions, since := 0, false, time.Time{}
 	rows := map[display.Level][]page.Row{}
 	now := map[string]bool{}
@@ -399,9 +418,6 @@ func (r *reviewing) list(ds []decision) page.List {
 			rows[o.level] = append(rows[o.level], page.NewRow(o.row(), o.label, o.text0(), o.version(), o.text))
 		}
 	}
-	l.Versions = r.versions()
-	checked := r.checkedNow()
-	l.Uses, l.Off = checked.uses, checked.off
 	switch {
 	case len(rows) == 0:
 		l.Title = "Nothing needs you."
@@ -473,6 +489,9 @@ func versionRow(parts ...string) string {
 
 // take lets a version run that the person was shown.
 func (r *reviewing) take(row page.Version) {
+	if r.session != nil {
+		return
+	}
 	servers := protectedHere()
 	i := slices.IndexFunc(servers, func(s configured) bool { return versionRow(s.ID, "waits") == row.ID })
 	err := error(guard.ErrVersion)
@@ -549,6 +568,14 @@ func (a app) sayList(l page.List) {
 	a.say("\n")
 }
 
+// The app can show AI decisions, but cannot take a new package version.
+func (r *reviewing) otherRows() ([]page.Version, checkedRows) {
+	if r.session != nil {
+		return nil, r.checkedNow()
+	}
+	return r.versions(), r.checkedNow()
+}
+
 // onList shows the list on the page until everything is decided or the person
 // is done. It reports whether the rest is to be asked in the terminal.
 func (r *reviewing) onList(ds []decision) (here bool) {
@@ -562,8 +589,7 @@ func (r *reviewing) onList(ds []decision) (here bool) {
 				open++
 			}
 		}
-		versions := r.versions()
-		checked := r.checkedNow()
+		versions, checked := r.otherRows()
 		maps.Copy(rows, checked.passed)
 		if open == 0 && (!only || !slices.ContainsFunc(versions, func(v page.Version) bool { return v.Waits }) && len(r.took) > 0) {
 			return false
@@ -572,8 +598,11 @@ func (r *reviewing) onList(ds []decision) (here bool) {
 			// The review of a row moved to the terminal, and the page is gone.
 			return true
 		}
-		choice, here, err := r.chooseOnPage(r.list(ds), open)
+		// Use the same snapshot for the buttons and for resolving their IDs.
+		choice, here, err := r.chooseOnPage(r.listWithRows(ds, versions, checked), open)
 		switch {
+		case r.session != nil && r.session.Err() != nil:
+			return false
 		case here:
 			return true
 		case err != nil:
@@ -614,6 +643,9 @@ func (r *reviewing) onList(ds []decision) (here bool) {
 			}
 		case len(choice.All) > 0:
 			for _, row := range choice.All {
+				if r.session != nil && r.session.Err() != nil {
+					return false
+				}
 				// As the list showed it. What came later is not part of it.
 				d, ok := rows[row]
 				if !ok || d.frozen || d.passed || d.level != display.LevelNone {
@@ -674,6 +706,10 @@ func (r *reviewing) note(d decision, err error) {
 // chooseOnPage shows the list in the browser. It reports whether the reader
 // wants to go on in the terminal.
 func (r *reviewing) chooseOnPage(l page.List, open int) (choice page.Choice, here bool, err error) {
+	if r.session != nil {
+		choice, err = r.tab.page.Choose(r.session, l)
+		return choice, false, err
+	}
 	what := plural(open, "change") + " wait for your review."
 	switch open {
 	case 0:
@@ -689,11 +725,29 @@ func (r *reviewing) chooseOnPage(l page.List, open int) (choice page.Choice, her
 	return choice, here, err
 }
 
+func (d decision) terminalOnly() bool { return d.level == display.LevelHigh || d.frozen || d.passed }
+
 // decide shows one decision and approves it if the person says so.
 func (r *reviewing) decide(d decision) error {
-	if err := r.ask(d.review, d.about); err != nil {
+	var err error
+	if r.session != nil {
+		d.about.TerminalOnly = d.terminalOnly()
+		var yes bool
+		yes, err = r.tab.page.Ask(r.session, d.review, d.about)
+		if r.session.Err() != nil {
+			return declined(errStopped)
+		}
+		if err == nil && !yes {
+			err = declined(errDeclined)
+		}
+	} else {
+		err = r.ask(d.review, d.about)
+	}
+	if err != nil {
 		switch {
 		case !errors.Is(err, errDeclined), d.passed:
+		case d.frozen && r.session != nil:
+			r.tab.say("A part of "+d.label+" stays frozen", "Your AI cannot use what may be dangerous. Use an earlier version of the server, remove it, or report the text to its maker.")
 		case d.frozen:
 			r.tab.say("A part of "+d.label+" stays frozen", "Your AI cannot use what may be dangerous. The rest keeps working as you approved it.", "Use an earlier version of the server, remove it, or report the text to its maker. If the server is fixed, run mcpstet guard on "+d.label+" to read it again.")
 		default:
@@ -708,6 +762,9 @@ func (r *reviewing) decide(d decision) error {
 // approvals come last. If this is interrupted, everything is still held and can
 // be reviewed again.
 func (r *reviewing) approve(d decision) error {
+	if r.session != nil && d.terminalOnly() {
+		return declined(errors.New("start mcpstet guard review in a terminal to approve this change"))
+	}
 	store, err := guard.Open(d.id)
 	if err != nil {
 		return failed(err)
@@ -718,16 +775,16 @@ func (r *reviewing) approve(d decision) error {
 	}
 	held, err := store.Held()
 	if err != nil {
-		return fromStart(err, d.label)
+		return r.fromStart(err, d.label)
 	}
 	recorded, err := store.Found()
 	if err != nil {
-		return fromStart(err, d.label)
+		return r.fromStart(err, d.label)
 	}
 	// Read again, so that every check of With is about what is there now.
 	approved, raw, err := store.Approved()
 	if err != nil {
-		return fromStart(err, d.label)
+		return r.fromStart(err, d.label)
 	}
 	if !bytes.Equal(raw, d.rawApproved) {
 		return failed(guard.ErrChanged)
@@ -742,8 +799,15 @@ func (r *reviewing) approve(d decision) error {
 	if err != nil {
 		return failed(err)
 	}
+	// Once a decision starts writing, finish it even if the app closes.
+	if r.session != nil && r.session.Err() != nil {
+		return declined(errStopped)
+	}
 	if len(d.part.Definitions) > 0 {
 		if err := store.ApproveFound(d.shown.Found, d.part.Definitions); err != nil {
+			if r.session != nil {
+				return failed(errors.New("could not save the tools from results. Run mcpstet guard review in a terminal to try again"))
+			}
 			return failed(err)
 		}
 	}
@@ -764,7 +828,9 @@ func (r *reviewing) approve(d decision) error {
 		r.say("%s\n", line)
 		lines = append(lines, line)
 	}
-	if tidy != nil {
+	if tidy != nil && r.session != nil {
+		also("The list of what waits could not be brought up to date. Run mcpstet guard review in a terminal to check it.")
+	} else if tidy != nil {
 		// It is approved all the same. The next review or session tidies up.
 		also("The list of what waits could not be brought up to date: " + display.Line(tidy.Error()) + ". Run mcpstet guard status to see it.")
 	} else if newer(left, d.shown.Held) {

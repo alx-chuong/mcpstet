@@ -8,6 +8,10 @@ const main = document.querySelector("main"), dialog = document.querySelector("di
 const place = "mcpstet-session";
 // batch is how many cards are drawn at once.
 const batch = 200;
+const fromApp = document.body.hasAttribute("data-app");
+const resume = "To see what still waits, run mcpstet guard review in a terminal.";
+const result = fromApp ? resume : "The terminal says what happened.";
+const reopen = fromApp ? resume : "Closed that tab? Type o in the terminal.";
 
 let review, cards, timer, over = false;
 
@@ -35,6 +39,10 @@ function end(title, ...lines) {
   say(title, [...lines, "You can close this tab."]);
 }
 
+function lostContact() {
+  end("The review ended", "This page lost contact with MCPstet. Earlier decisions may already be saved.", result);
+}
+
 const results = list => list.map(m => el("section", { class: "result" }, el("h2", {}, m.title), ...m.lines.map(l => el("p", {}, l))));
 
 // follow shows each new state of the program, until the last one.
@@ -46,8 +54,8 @@ async function follow() {
       now = await call(`api/state?after=${after}`);
     } catch (e) {
       if (over) return;
-      if (e instanceof Refused) return end("This page is no longer in use", "The review is open in a newer tab, or the program was started again.", "Closed that tab? Type o in the terminal.");
-      return end("The review ended", "If you had not approved it, nothing was written.", "The terminal says what happened.");
+      if (e instanceof Refused) return end("This page is no longer in use", reopen);
+      return lostContact();
     }
     if (now.version === after) continue;
     after = now.version;
@@ -92,7 +100,7 @@ async function start(id) {
     r = await call(`api/review/${id}`);
   } catch (e) {
     if (e instanceof Refused) return; // Another state follows.
-    return end("The review ended", "If you had not approved it, nothing was written.", "The terminal says what happened.");
+    return lostContact();
   }
   say(r.title, []);
   review = { ...r, id };
@@ -131,7 +139,7 @@ async function list(id) {
     l = await call(`api/review/${id}`);
   } catch (e) {
     if (e instanceof Refused) return; // Another state follows.
-    return end("The review ended", "If you had not approved it, nothing was written.", "The terminal says what happened.");
+    return lostContact();
   }
   say(l.title, []);
   review = { id, main: "" };
@@ -148,9 +156,9 @@ async function list(id) {
     say ? el("p", { class: "soft" }, say) : null,
     el("ul", { class: "waits" }, ...rows.map(r => el("li", {}, name(r.server),
       r.decided ? el("span", { class: "soft" }, r.decided) : el("span", { id: `row-${r.id}` }, ...words(r.text)),
-      r.decided ? null : el("span", { class: "do" },
+      r.decided || (!r.look && !r.turn) ? null : el("span", { class: "do" },
         r.look ? el("button", { type: "button", class: "pick", "aria-label": `${r.look}: ${r.server}`, "aria-describedby": `row-${r.id}`, onclick: pick({ look: { row: r.id, version: r.version } }) }, r.look) : null,
-        el("button", { type: "button", class: "pick", "aria-label": `${r.turn}: ${r.server}`, "aria-describedby": `row-${r.id}`, onclick: pick({ turn: { row: r.id, version: r.version } }) }, r.turn)))))) : "";
+        r.turn ? el("button", { type: "button", class: "pick", "aria-label": `${r.turn}: ${r.server}`, "aria-describedby": `row-${r.id}`, onclick: pick({ turn: { row: r.id, version: r.version } }) }, r.turn) : null))))) : "";
   $("view").append(...l.groups.filter(g => g.rows.length).map(g => {
     const all = g.all.length ? el("button", { type: "button", id: "yes", class: "pick", "aria-describedby": "together", onclick: pick({ all: g.all }) }, `Approve all ${g.all.length}`) : null;
     const together = g.rows.filter(r => g.all.some(a => a.row === r.id)).map(r => r.server);
@@ -166,7 +174,7 @@ async function list(id) {
     el("ul", { class: "waits" }, ...l.versions.map(v => el("li", {}, name(v.server),
       v.decided ? el("span", { class: "soft" }, v.decided) : el("span", { id: `row-${v.id}` }, name(v.name), ` ${v.text}`),
       !v.waits ? null : el("button", { type: "button", class: "pick", "aria-label": `Update now: ${v.server}`, "aria-describedby": `row-${v.id}`, onclick: pick({ update: { row: v.id, version: v.version } }) }, "Update now"))))) : "",
-  checked("Turned off by you", "", l.off),
+  checked("Turned off by you", fromApp ? "To turn these back on, start mcpstet guard review from a terminal." : "", l.off),
   el("div", { class: "acts" }, el("button", { type: "button", class: "pick", onclick: pick({}) }, "Done for now")));
   title.focus();
   hold();
@@ -181,7 +189,7 @@ async function choose(body) {
     await call("api/pick", { review: id, ...body });
   } catch (e) {
     if (over) return;
-    if (!(e instanceof Refused)) return end("The review ended", "The program did not confirm your choice. The terminal says what happened.");
+    if (!(e instanceof Refused)) return end("The review ended", "The program did not confirm your choice.", result);
     if (e.message === "over" || e.message === "old") return; // Another state follows.
     // The list is not the one that the program has, or it cannot read the
     // choice. Nothing was approved.
@@ -254,7 +262,7 @@ async function decide(approve, typed = "", off = false) {
     await call("api/decide", { review: id, approve, name: typed, off });
   } catch (e) {
     if (over) return;
-    if (!(e instanceof Refused)) return end("The review ended", "The program did not confirm your decision. The terminal says what happened.");
+    if (!(e instanceof Refused)) return end("The review ended", "The program did not confirm your decision.", result);
     if (e.message !== "name") return; // It is over, and another state follows.
     review.sent = false;
     $("no").disabled = $("yes").disabled = false;
@@ -291,7 +299,7 @@ document.addEventListener("visibilitychange", hold);
 // A page with a fault must not approve.
 function broken() {
   if (over) return;
-  end("This page has a problem", review?.sent ? "The terminal says whether your decision arrived." : "Press Enter in the terminal to go on there.");
+  end("This page has a problem", fromApp ? resume : review?.sent ? "The terminal says whether your decision arrived." : "Press Enter in the terminal to go on there.");
 }
 addEventListener("error", broken);
 addEventListener("unhandledrejection", broken);
@@ -304,9 +312,9 @@ if (key) {
     sessionStorage.setItem(place, (await call("api/open", { key })).session);
     follow();
   } catch (e) {
-    if (e.message === "twice") end("The review was stopped", "This link was opened twice, so another program may have it. Nothing more was approved.", "Run the command again to go on. With --terminal, the review stays in the terminal.");
-    else if (e instanceof Refused) end("This link is old", "The review is open in a newer tab. Closed it? Type o in the terminal.");
-    else end("The review ended", "If you had not approved it, nothing was written.");
+    if (e.message === "twice") end("The review was stopped", "This link was opened twice, so another program may have it. Nothing more was approved.", fromApp ? "Run mcpstet guard review --terminal to continue in a terminal." : "Run the command again to go on. With --terminal, the review stays in the terminal.");
+    else if (e instanceof Refused) end("This link is old", reopen);
+    else lostContact();
   }
 } else {
   follow();

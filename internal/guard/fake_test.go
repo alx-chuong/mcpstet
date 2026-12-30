@@ -49,6 +49,9 @@ type scenario struct {
 func TestMain(m *testing.M) {
 	MayDecide = true
 	switch path := os.Getenv("MCPSTET_TEST_SERVER"); {
+	case len(os.Args) > 1 && os.Args[1] == "guard":
+		fakeReview()
+		return
 	case len(os.Args) > 2 && os.Args[1] == "reviewer":
 		fakeReviewer(os.Args[2], os.Args[3])
 	case len(os.Args) > 1 && os.Args[1] == "-p":

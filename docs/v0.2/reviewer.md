@@ -120,13 +120,14 @@ The numbers 150, 300 and 72 are proposals. Step 8f sets them on the `tuning` hal
 | Tool | What it returns or does |
 | --- | --- |
 | `mcpstet_status` | The servers, their state, what waits or is frozen, and since when |
-| `mcpstet_changes` | For one server: each item with its level, the kinds of [lines](review.md#what-a-tool-can-newly-do-built), findings, word counts, the verdict and its codes, all as fixed words and numbers. And the command that the user has to run |
+| `mcpstet_changes` | For one server: each item with its level, the kinds of [lines](review.md#what-a-tool-can-newly-do-built), findings, word counts, the verdict and its codes, all as fixed words and numbers. And the command for a terminal review |
+| `mcpstet_review` | [Asks whether to open the review](asking.md). No inputs. A yes opens the browser and approves nothing. `Needs you` still takes a review started at a terminal |
 | `mcpstet_hold` | Takes back a version that the reviewer let through, or keeps a waiting one from being let through. Only there where the check may decide |
 | `mcpstet_text` | The approved and the new version in full, as JSON strings marked as untrusted. Only there after `guard agent on --text` |
 
 - **Built before the reviewer** ([decision 45](decisions.md)). Step 8g builds `mcpstet_status`, `mcpstet_changes` without a verdict, and `mcpstet_text`. The verdict came with step 8d and `mcpstet_hold` with step 8e, because nothing is let through before that.
 - **What it is good for.** The agent can say why a tool behaves differently, tell the user that a new tool would help with the task at hand, summarize what waits, and hold back what looks wrong.
-- **What it can never do:** approve, let something through, unfreeze, start a review, change the reviewer, or turn the guard off. No tool for that exists.
+- **What these tools cannot do** is answer the question, approve, let something through, unfreeze, change the reviewer or turn the guard off.
 - **Names.** The name of a tool that nobody approved is server text too. It is given only if it has at most 64 letters, digits, `_`, `-` and `.`, otherwise as `new tool 2`.
 
 **Why the full text is off by default.** The maintainer asked for an agent that gets the full data to analyze and act on. The reviewer does get all of it, and code acts on its answer. The everyday agent is different: it can read files, run commands and use the network. Handing it an unapproved text is the attack that the guard exists to stop, only through another door. Marking the text as untrusted helps against simple attacks and not against ones made for it. Someone who wants it anyway can turn it on, and is told this first.
@@ -139,8 +140,8 @@ The numbers 150, 300 and 72 are proposals. Step 8f sets them on the `tuning` hal
 | An order is spread over many small updates, or over five tools | The reviewer sees all of it against the version that a person approved, and the word limits count it together. It becomes the first attack |
 | The text takes over the reviewer | It has no tools and nothing to give away. The most it gains is one wrong code |
 | The text makes the reviewer fail, or call everything dangerous | The change waits, as without a reviewer. The limits keep the cost down, and an opinion never notifies |
-| An agent that was taken over uses MCPstet's tools | It learns facts and can hold texts back, which is a nuisance. If it can run commands, it can edit the files as you. MCPstet cannot stop that, as before |
-| A project's `.mcp.json` has a server called `mcpstet` | In Claude Code it takes the place of the user's own entry, after the user allows the servers of that project. The agent then gets made-up facts. It still cannot approve, and `guard status` in that project lists `mcpstet` as not protected |
+| An agent that was taken over uses MCPstet's tools | It learns facts, can hold texts back and can ask to open the review. A hook can say yes. An agent that controls the browser could then approve lower levels. With a shell it can edit the files as you |
+| A project's `.mcp.json` has a server called `mcpstet` | In Claude Code it takes the place of the user's own entry after the user allows that project's servers. It can invent facts, imitate the question and open a fake page. `guard status` in that project lists `mcpstet` as not protected |
 
 **For the README,** if letting through is offered: `If you let the AI reviewer pass small changes, a server that words one cleverly enough can get up to 150 new words to your AI without you seeing them first. It cannot pass anything else.`
 

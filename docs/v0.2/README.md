@@ -50,7 +50,7 @@ The guard decided what is held and what is blocked. Since 2026-12-23, [quiet](qu
 | [page.md](page.md) | The review as a page in the browser | built |
 | [quiet.md](quiet.md) | What waits, what is frozen, the summary and the list | built |
 | [reviewer.md](reviewer.md) | The AI reviewer, what it may let through, and tools for agents | designed. Built: the AI check's opinion and the tools for agents. That the check lets through is built but not offered |
-| [asking.md](asking.md) | A question in the app that opens the review | designed |
+| [asking.md](asking.md) | A question in the app that opens the review | built, trials in the apps pending |
 | [calm.md](calm.md) | What the summary shows when no rule matched | built |
 | [checked.md](checked.md) | New releases that wait, and an AI check in place of routine reading | designed; the wait and the check's opinion are built |
 | [apps.md](apps.md) | Finding and protecting servers in Claude Code, Claude Desktop and Cursor | built, not tried by hand yet |
@@ -78,7 +78,7 @@ Made on 2026-12-23 for [change 27](changes.md):
 
 - `docs/DESIGN-GUARD.md`: Layers on top no longer lists locking package versions as later work.
 
-Made on 2026-12-24 for [asking](asking.md), only as pointers. Step 9d changes [the texts themselves](asking.md#decisions).
+Made on 2026-12-24 for [asking](asking.md), only as pointers. Step 9d updates [the texts themselves](asking.md#decisions).
 
 - `docs/DESIGN-GUARD.md`: guard decision 7.
 

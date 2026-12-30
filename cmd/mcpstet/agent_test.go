@@ -328,9 +328,7 @@ func TestAgentProblems(t *testing.T) {
 	}
 }
 
-// What mcpstet mcp answers, an AI agent decides. So nothing that it can reach
-// may write: neither the package with the answers, nor the functions here that
-// read for it.
+// The agent may hold back and ask to open the review, never approve.
 func TestAgentCannotWrite(t *testing.T) {
 	const module = "github.com/alx-chuong/mcpstet/"
 	root := filepath.Join("..", "..")
@@ -406,6 +404,7 @@ func TestAgentCannotWrite(t *testing.T) {
 	pure := []string{"agent", "catalog", "display", "release", "risk", "errors", "fmt", "maps", "slices", "strings", "time"}
 	// Of every other package only these.
 	allowed := map[string][]string{
+		"context": {"Context"},
 		"guard":   {"Open", "Held", "Waiting", "Releases", "Follow", "Launch", "Opinions", "ReadCheck"},
 		"clients": {"Find", "Load", "Places", "ParseAgent", "Agent", "Apps", "App", "Settings", "Problem", "User", "Local", "Shared", "Server"},
 		"os":      {"Getwd", "Stat"},
@@ -476,12 +475,22 @@ func TestAgentCannotWrite(t *testing.T) {
 		}
 	}
 	var names []string
+	starts := 0
 	for i := 0; i < len(reached); i++ {
 		from := reached[i].Name.Name
 		names = append(names, from)
 		ast.Inspect(reached[i], func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
+				if x, ok := n.X.(*ast.Ident); ok && x.Name == "guard" {
+					if from == "reviewWaiting" && n.Sel.Name == "IDs" {
+						break
+					}
+					if from == "startReview" && n.Sel.Name == "StartReview" {
+						starts++
+						break
+					}
+				}
 				if slices.Contains(refused, n.Sel.Name) {
 					t.Errorf("%s uses %s", from, n.Sel.Name)
 				}
@@ -498,7 +507,10 @@ func TestAgentCannotWrite(t *testing.T) {
 			return true
 		})
 	}
-	for _, name := range []string{"mcp", "Servers", "Changes", "look", "statusOf", "stateOf", "definitions", "opinionsOf"} {
+	if starts != 1 {
+		t.Errorf("found %d starts of the review, want one", starts)
+	}
+	for _, name := range []string{"mcp", "Servers", "Changes", "look", "statusOf", "stateOf", "definitions", "opinionsOf", "reviewWaiting", "startReview"} {
 		if !slices.Contains(names, name) {
 			t.Errorf("%s was not checked, only %v", name, names)
 		}

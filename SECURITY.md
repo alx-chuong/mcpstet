@@ -20,6 +20,10 @@ These are security bugs:
 - Text of a server runs as code in the review page, or makes it load something.
 - The summary of a review neither names nor counts a change, or the details do not show it.
 - A change that MCPstet recognized as dangerous is approved without the server's name.
+- A reply to `mcpstet_review` approves anything, the app receives the review link or its key,
+  or a review opened from the app approves a `Needs you` decision, even with the right name.
+- A review opened from the app turns something back on, takes a package update or approves
+  a change the AI check let through. It may show and take back those AI decisions.
 - An export or baseline makes MCPstet read or write outside `.mcpstet`.
 - With `mcpstet guard`, a tool definition or instructions that nobody approved reach the
   client, or a call to a new or frozen tool reaches the server. For tools that a server shows
@@ -46,6 +50,11 @@ These are security bugs:
 - A program or an AI agent that answers the prompt in a terminal it controls, or presses the
   button in a browser it controls. Both questions prevent accidents. Code-owner review is the
   control.
+- A hook that answers yes to the question in Claude Code. That opens the page. An agent that
+  controls your browser could then approve changes there. If you give it that access, leave
+  `guard agent` off. A project's own server called `mcpstet` can also imitate the question and
+  show a fake page. Run `mcpstet guard review` yourself if in doubt.
 - Another person who is logged in to the same Linux computer, and takes the link to a review
-  from the list of running programs before your browser uses it. `--terminal` avoids it.
+  from the list of running programs before your browser uses it. A review opened from the app
+  always uses the browser. To avoid this risk, decline and run `mcpstet guard review --terminal`.
 - Tools that the exporter left out. See [docs/EXPORT.md](docs/EXPORT.md).

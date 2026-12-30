@@ -34,6 +34,8 @@ type About struct {
 	// Old means that GuardPassed is about changed texts, which have approved
 	// ones to go back to.
 	Old bool
+	// TerminalOnly means this decision needs a review started at a terminal.
+	TerminalOnly bool
 }
 
 // content is a review as the page gets it.
@@ -140,6 +142,10 @@ func describe(r display.Review, about About) content {
 	if s.MoreRisks > 0 {
 		risks.More = "and " + plural(s.MoreRisks, "more notice")
 	}
+	if about.TerminalOnly && about.Command != GuardPassed {
+		c.Level, c.Label = display.LevelHigh, display.LevelHigh.Title()
+		s.ToDo = "To approve, run mcpstet guard review in a terminal and type the server's name when asked. You can leave this change waiting here."
+	}
 	c.Answers = append(c.Answers, risks, answer{Question: display.QuestionToDo, Lines: sentences(display.Sentence{Text: s.ToDo})})
 	for i := range c.Answers {
 		if c.Answers[i].Places == nil {
@@ -223,10 +229,16 @@ func describe(r display.Review, about About) content {
 		if count > 1 {
 			c.No = "Leave them on"
 		}
+		if about.TerminalOnly {
+			c.Yes = ""
+			c.Notes = append(c.Notes, note{Text: "To approve, start mcpstet guard review from a terminal.", Tools: []string{}})
+		}
 		c.Main = "no"
 		return c
 	}
 	switch {
+	case about.TerminalOnly:
+		c.Yes, c.Main, c.NeedsName = "", "no", false
 	case c.NeedsName:
 		c.Yes, c.Main = "Approve…", "no"
 	case s.Level == display.LevelLook && !r.First:

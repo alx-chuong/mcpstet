@@ -20,16 +20,16 @@ The reasons for decision 3 still count. It works over SSH: the terminal review s
 
 ## When the page opens
 
-`guard on`, `guard review`, `snapshot` and `approve` open it, because they share one review (decision 9). They still need an interactive terminal, so a program without one cannot start a review.
+`guard on`, `guard review`, `snapshot` and `approve` share one review (decision 9). They need an interactive terminal except for [a review from the app](asking.md#the-review-that-it-opens). After a yes, `guard review --from-app` uses only the browser. It ends after the last decision, when the session ends or after two minutes without the page.
 
-The review is in the terminal instead if one of these is true:
+For a review started at a terminal, the review stays there if one of these is true:
 
 - `--terminal` was given. The four commands get this option.
 - `SSH_CONNECTION` or `SSH_TTY` is set.
 - On Linux, neither `DISPLAY` nor `WAYLAND_DISPLAY` is set.
 - The page cannot be served, or the browser cannot be started. One row says why.
 
-While the page is open, the terminal shows:
+When started there, the terminal shows:
 
 ```text
 tickets has changes.
@@ -122,6 +122,7 @@ Without a finding about wording the summary says `No known risky wording. MCPste
 | --- | --- | --- |
 | `guard review` | One click on `Approve 10 changes` | `Not now` |
 | `guard review` with something frozen | `Approve…`, then the name, for that one item | `Keep it frozen`, which is the marked button |
+| Review from the app | Only waiting changes below `Needs you`. No approval of what the AI check let through | [Inspect or take back AI decisions](asking.md#the-review-that-it-opens). Start a review at a terminal for `Needs you`, `Turn on` or `Update now` |
 | The list of `guard review` | `Approve all`, for rows in which nothing unusual was found | `Look at it` for one row, or `Done for now` |
 | `guard on`, first review | One click on `Approve and protect` | `Do not protect it` |
 | `guard on`, again | One click on `Approve 10 changes` | `Do not approve` |
@@ -160,15 +161,15 @@ The page is served by the running command, to this computer only, and only while
 | Who | Before | With the page |
 | --- | --- | --- |
 | A program running as you | Can answer a prompt or edit the approvals | The same |
-| An AI agent that controls your browser, or a browser extension | Could not approve | Can press the button while a review that you opened is waiting. It cannot start one. `--terminal` avoids it |
-| Another person logged in to the same Linux computer | Could not approve | Could read the link from the list of running programs and use it before your browser does. The review then stops as soon as your browser arrives, but they may have approved by then. `--terminal` avoids it. On macOS the link is handed over in a way that the list does not show |
+| An AI agent that controls your browser, or a browser extension | Could not approve | Can press the button. An agent can ask to open the page, and a hook may say yes. Leave the agent tools off and use `--terminal` if the agent controls your browser |
+| Another person logged in to the same Linux computer | Could not approve | Could read the link from the list of running programs and use it before your browser does. The review then stops as soon as your browser arrives, but they may have approved by then. Decline the app question and run `mcpstet guard review --terminal` to avoid it. On macOS the link is handed over in a way that the list does not show |
 
 **What we can still say**
 
 | Today | Then |
 | --- | --- |
 | MCPstet never uses the network | MCPstet contacts nothing outside your computer |
-| Only a person can approve, at a terminal, by typing the server's name | No option or tool approves for you. A review starts only at a terminal, and a change that MCPstet froze needs the server's name typed |
+| Only a person can approve, at a terminal, by typing the server's name | A yes in the app opens a page and approves nothing. For `Needs you`, start a review in a terminal and type the server's name |
 
 **Import rules.** Only `internal/page` may import `net/http`, and it may not use its client. `TestImportRules` and `TestPageOnlyServes` check that. `internal/page` may import `os/exec` to start the browser, and nothing from `internal/guard`, so it cannot write approvals.
 
@@ -213,10 +214,12 @@ func (p *Page) Close(m Message)
 
 ## Failure handling
 
+These fallbacks apply to reviews started at a terminal. [Reviews from an app](asking.md#failure-handling) have no terminal waiting. An opening failure returns the command, and undecided changes still wait.
+
 | Failure | What the user sees | State left |
 | --- | --- | --- |
 | The browser does not open | The terminal text above. Enter goes on there | Unchanged |
-| The page loses the program | `The review ended. If you had not approved it, nothing was written.` | As the program left it |
+| The page loses the program | `The review ended. This page lost contact with MCPstet. Earlier decisions may already be saved.` | As the program left it |
 | The tab is closed, or the browser drops it | Type `o` in the terminal | Unchanged |
 | A script error on the page | `This page has a problem. Press Enter in the terminal to go on there.` The buttons stay off | Unchanged |
 | Writing the approval fails | The message of today, on the page and in the terminal | As today |

@@ -139,7 +139,8 @@ Turned off by you
 ```
 
 - **`Turn off`** and `Use the old one` hold for this tool, or for the instructions, whatever the server sends later, until you choose `Turn on`. Open sessions refuse calls to it within a second, as for something frozen.
-- **`Look at it`** opens the usual summary. There, `Approve` makes it the version that a person approved.
+- **`Look at it`** opens the usual summary. In a review started at a terminal, `Approve` makes it the version that a person approved.
+- **[From the app](asking.md#the-review-that-it-opens)** a waiting change is required to open the review. You can inspect AI decisions and choose `Turn off` or `Use the old one`. Approving those decisions, `Turn on` and `Update now` require starting a review at a terminal.
 - **What the check let through is a decision of its own.** `Approve` for something else of the same server does not include it, and neither does `Approve all`.
 - **A tool that the check stopped** is `Worth a look`. Its summary says why in a fixed sentence, such as `The AI check says: it also sends data out`, and the page marks the words that the check named.
 - **No new notification.** Only something frozen notifies, as today.

@@ -187,7 +187,7 @@ The recorded lists hold almost no hints such as `destructiveHint`, so these numb
 - **A frozen item keeps its pause.** `Approve…` shows the whole marked text and asks for the server's name, as before. It is the rare case, so this costs little.
 - **The summary never leaves a change out.** It names or counts every one, also those that a card with over 200 lines only counts, and the details show every changed value. [The test for this](review.md#nothing-is-left-out-built) stays, and a new one checks that the counts of the summary add up to the items.
 - In the terminal, the summary is the first screen. Enter goes on to the [overview](review.md#the-overview-built), and approving works as before: the name approves, and an item that is frozen or has a high finding has to be opened first. The terminal does not name the level: `DANGER` stands before what is dangerous.
-- All rules about who can approve stay: a review starts at a terminal, no option skips the question, and the program checks again before it writes.
+- The program checks again before it writes. A yes [in the app](asking.md) opens the review and approves nothing. For `Needs you`, even a dangerous definition found in a result, approval requires starting a review at a terminal and typing the server's name.
 
 **What gets worse.** A person can approve a text that they never opened. The summary then has to be right about what matters, and fixed rules miss reworded attacks: 37 of the 60 made-up ones had no finding. The [AI reviewer](reviewer.md) is there to see more of those. Requiring people to scroll through everything did not make them read it.
 

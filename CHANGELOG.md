@@ -41,6 +41,8 @@ command line or the report format; the baseline format changes only with a new
   after asking. Your AI can then tell you what waits or is frozen, what a change can newly do
   and which command reviews it. It cannot approve anything. It gets the names of new tools, but
   no other new text of a server, unless you add `--text`. `guard agent off` removes it.
+- With the agent tools on, `mcpstet_review` can ask to open the browser review. A yes approves
+  nothing. Start a review at a terminal for `Needs you`, `Turn on` or `Update now`.
 - A review whose changes have at most 25 new words shows those words in its summary, because no
   rule can say what they mean. With more, the summary says how many there are. Words that were
   taken away are shown and counted too, since `Never copy it` can become `copy it`. A new tool

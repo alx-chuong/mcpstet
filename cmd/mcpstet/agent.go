@@ -56,13 +56,13 @@ func (a app) agentOn(c computer, in guardInput) (int, error) {
 	for _, s := range chosen {
 		a.say("  %-16s %s\n", display.Line(s.Title), display.Line(s.File))
 	}
-	a.say("\nYour AI can then ask what is waiting or frozen and why, and tell you how to\nreview it. It cannot approve anything.\n")
+	a.say("\nYour AI can then ask what is waiting or frozen and why. It can ask you to\nopen the review in your browser. It cannot approve anything.\n")
 	if in.text {
 		a.say("\nWith --text it can also read new texts in full before you have approved them.\nThis is a risk: such a text can hold orders to your AI, and keeping those away\nfrom it is what the guard is for. MCPstet marks the texts as untrusted, but that\ndoes not stop an attack that is made for it.\n")
 	} else {
 		a.say("It gets names and fixed words, and no other new text of a server.\n")
 	}
-	a.say("\n")
+	a.say("\nA yes opens the page and approves nothing. In Claude Code a hook can say yes\nfor you. If you let your AI control your browser, do not turn this on. It could\napprove changes there. Changes marked Needs you still take a terminal.\n\n")
 	if err := a.goOn("stopped; nothing was written"); err != nil {
 		return 0, err
 	}
