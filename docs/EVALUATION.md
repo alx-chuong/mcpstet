@@ -74,9 +74,9 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-Not done yet. A person will read 100 changes, picked at random, and say for each whether the review on the page says what they want to know. The target is 90 of 100.
+The planned reading of 100 randomly picked changes stopped on 2026-12-23. The target was 90 of 100.
 
-This is the second try. The first was about the terminal review, which said enough for 6 of 12 changes. So it was stopped, the page in the browser was built, and the person reads other changes with it. Those 12 answers are in [first-readings.jsonl](../eval/first-readings.jsonl).
+In the earlier terminal trial, the review said enough for 6 of the 12 published readings. Those answers are in [first-readings.jsonl](../eval/first-readings.jsonl). They informed the design of the browser review.
 
 ## Blocked changes
 

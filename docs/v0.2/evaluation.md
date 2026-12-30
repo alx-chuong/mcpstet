@@ -45,7 +45,7 @@ A second, independent method checks the riskiest claim, that a tool accepts less
 
 ## Reading by hand (stopped)
 
-Stopped on 2026-12-23 by [decision 42](decisions.md), after 14 answers from seed 1 and none from seed 2. The rest of this section says how it worked.
+Stopped on 2026-12-23 by [decision 42](decisions.md), before the 100 changes were read. Twelve answers from seed 1 are published. There are no answers from seed 2. The rest of this section says how it worked.
 
 One person reads 100 held-out changes, picked with the fixed seed 2. For each, they read the full difference first and mark or write down what they would want to know before approving. Then they look at the page of the review and note `yes` or `no`: does it say those things? A `no` needs a reason.
 

@@ -103,7 +103,7 @@ Every answer is saved right away, and you can change it later. Your marks are no
 | File | Holds |
 | --- | --- |
 | `results.json` | The published run. It names the commit, which must have no local changes |
-| `labels.jsonl` | The 100 answers, from `sample/read/labels.jsonl` |
+| `labels.jsonl` | Intended for the 100 answers from `sample/read/labels.jsonl`. The reading stopped before this file was published. |
 | `verdicts.jsonl` | The verdicts, from `sample/blocked/labels.jsonl` |
 | `first-readings.jsonl` | The 12 answers about the terminal review, from `-seed 1`. They led to the page and are finished |
 
