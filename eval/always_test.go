@@ -1,13 +1,10 @@
 package main
 
 import (
-	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"os"
 	"testing"
 
-	"github.com/alx-chuong/mcpstet/internal/catalog"
-	"github.com/alx-chuong/mcpstet/internal/display"
 	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/risk"
 )
@@ -73,34 +70,4 @@ func TestAlwaysFineOverRecordedChanges(t *testing.T) {
 	if finding > 0 || shown > 0 {
 		t.Errorf("passed with a high finding: %d, with hidden characters: %d", finding, shown)
 	}
-}
-
-// holding is what is held after the server sent a list.
-func holding(before, after *catalog.Catalog) gate.Held {
-	var held gate.Held
-	for _, t := range after.Tools {
-		if a := approvedTool(before, t.Name); a == nil || a.Fingerprint != t.Fingerprint {
-			held.Tools = append(held.Tools, t)
-		}
-	}
-	return held
-}
-
-func approvedTool(c *catalog.Catalog, name string) *catalog.Tool {
-	for i := range c.Tools {
-		if c.Tools[i].Name == name {
-			return &c.Tools[i]
-		}
-	}
-	return nil
-}
-
-// hasHidden looks at a definition with its own walk, not the one of the rules.
-func hasHidden(t catalog.Tool) bool {
-	found := false
-	catalog.Walk(t.Definition, func(path []string, v jsontext.Value) {
-		found = found || len(path) > 0 && display.CountHidden(path[len(path)-1]) > 0 ||
-			v.Kind() == '"' && display.CountHidden(catalog.Text(v)) > 0
-	})
-	return found
 }

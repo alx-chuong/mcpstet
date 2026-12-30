@@ -303,18 +303,26 @@ func (s *Store) saveOpinions(doc opinionsDocument) error {
 // results are not part of it.
 func checkQuestion(state gate.State) (reviewer.Question, []gate.Text, []opinion) {
 	texts := state.Unapproved()
-	q := reviewer.Question{Others: []string{}}
 	var about []opinion
 	for _, t := range texts {
-		q.Items = append(q.Items, reviewer.Item{Key: reviewer.Key{Instructions: t.Instructions, Name: t.Name}, Approved: t.Approved, New: t.New})
 		about = append(about, opinion{Instructions: t.Instructions, Name: t.Name, Approved: t.Over, New: t.Is})
 	}
-	for _, t := range state.Approved.Tools {
+	return ReviewQuestion(state.Approved.Tools, texts), texts, about
+}
+
+// ReviewQuestion builds the question in the order of texts, with the names of
+// the other approved tools. The guard and the evaluation use the same bytes.
+func ReviewQuestion(approved []catalog.Tool, texts []gate.Text) reviewer.Question {
+	q := reviewer.Question{Others: []string{}}
+	for _, t := range texts {
+		q.Items = append(q.Items, reviewer.Item{Key: reviewer.Key{Instructions: t.Instructions, Name: t.Name}, Approved: t.Approved, New: t.New})
+	}
+	for _, t := range approved {
 		if !slices.ContainsFunc(texts, func(x gate.Text) bool { return !x.Instructions && x.Name == t.Name }) {
 			q.Others = append(q.Others, t.Name)
 		}
 	}
-	return q, texts, about
+	return q
 }
 
 // covers reports whether the last answer was about all of these.

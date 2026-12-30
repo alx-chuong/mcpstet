@@ -1518,14 +1518,11 @@ func stateOf(id string) (state gate.State, held guard.Held, err error) {
 		return state, held, err
 	}
 	defer store.Close()
-	if state.Approved, _, err = store.Approved(); err != nil {
+	saved, err := store.ReadState()
+	state, held = saved.State, saved.Held
+	if err != nil && !saved.HeldOK {
 		return state, held, err
 	}
-	if held, err = store.Held(); err != nil {
-		return state, held, err
-	}
-	state.Held = held.Held
-	state.Found, err = store.Found()
 	state.Held.Definitions = state.Waiting()
 	if state = store.Passed(state); state.Passing() {
 		// What was let through or turned off does not wait for the person.

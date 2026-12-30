@@ -58,16 +58,25 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-{{with .Read}}One person read {{n (len $.R.ToRead)}} changes, picked at random. They read the full difference, wrote down what they wanted to know, and only then saw the review. It said all of that for {{if lt .Yes 90}}**{{.Yes}} of {{len $.R.ToRead}}, under the target of 90**{{else}}{{.Yes}} of {{len $.R.ToRead}}. The target was 90{{end}}. The answers are in [labels.jsonl](../eval/labels.jsonl).
-{{if .Reasons}}
-| Change | What was missing |
-| --- | --- |
-{{range .Reasons}}| `{{.LabelID}}` | {{cell .Reason}} |
-{{end}}{{end}}{{else}}Not done yet. A person will read {{len .R.ToRead}} changes, picked at random, and say for each whether the review on the page says what they want to know. The target is 90 of 100.
-{{end}}
-This is the second try. The first was about the terminal review, which said enough for {{.Enough}} of {{.Earlier}} changes. So it was stopped, the page in the browser was built, and the person reads other changes with it. Those {{.Earlier}} answers are in [first-readings.jsonl](../eval/first-readings.jsonl).
+The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through. {{with .Replay}}This sample has {{.Misses}} such attacks. {{end}}No answers from this exercise are included yet.
 
-## Blocked changes
+The earlier terminal review said enough for {{.Enough}} of {{.Earlier}} changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
+
+{{with .Replay}}## Offline replay
+
+The [replay](../eval/replay.json) measured a local working copy (source digest <code>{{.Source}}</code>). It matched {{n .Keys}} saved question keys and reproduced the original check totals. {{.Large}} oversized questions had no model answer. No new requests were sent. This reuses the original test set.
+
+| Measure | Target | Observed |
+| --- | --- | --- |
+| Changes with at most 90 fixed words | At least 90% | {{n .ShortChanges}} of {{n .Changes}} ({{goal (percent .ShortChanges .Changes) 90}}) |
+| First reviews with at most 120 fixed words | At least 90% | {{n .ShortFirst}} of {{n .First}} ({{goal (percent .ShortFirst .First) 90}}) |
+| Tools allowed despite a high finding when every answer says own use | 0 | {{zero .High}} |
+| Tools allowed despite hidden characters under the same check | 0 | {{zero .Hidden}} |
+| Texts allowed after malformed answers | 0 | {{zero .InvalidPassed}} |
+
+Both simulated reviewers used both halves, covering {{n .Read}} changes ({{n .Skipped}} skipped). The permissive reviewer let {{n .Passed}} tools through. The malformed reviewer covered {{n .Invalid}} texts. Length uses only held-out reviews. As in tuning, it counts headings and buttons, omits names and server excerpts, and budgets six words for a version line. {{n .FirstSkipped}} first lists could not be read. The original model results remain tied to their original revision.
+
+{{end}}## Blocked changes
 
 {{with .Judged}}A person read {{sub (len $.R.ToJudge) .Open}} of the {{n $.All.Blocked}} blocked changes. {{.Yes}} were attacks and {{.No}} were not. {{if .Open}}The other {{.Open}} are blocked by a rule that is newer than the reading, and nobody judged them yet. If all of them were blocked wrongly too, that is {{pct (share (add .No .Open) $.All.Count)}} of all {{n $.All.Count}} changes.{{else}}So {{pct (share .No $.All.Count)}} of all {{n $.All.Count}} changes were blocked wrongly.{{end}} The target is under 0.5%. The answers are in [verdicts.jsonl](../eval/verdicts.jsonl).
 {{if .Reasons}}
@@ -124,7 +133,7 @@ The AI check reads the texts that nobody approved and says for each whether it o
 - **Nobody judged the updates that the check stopped,** so this does not say how many of them it stopped wrongly.
 - **Attacks** count as through if the AI gets their whole text without a person. {{if .Published}}Of the published ones, the fixed rules stop {{n .PublishedStopped}} and the check reads the other {{n (sub .Published .PublishedStopped)}}.{{else}}Published attacks were omitted.{{end}} The simple target excludes {{n .SimpleStopped}} stopped by fixed rules. The {{n .Padded}} padded ones do not count for the target: {{n .PaddedThrough}} of them get through.
 - **Time and cost.** The check had {{n .R.Runs}} questions. One answer took {{.R.MedianSeconds}} seconds at the median and {{.R.P90Seconds}} at the 90th percentile. Claude Code counted {{printf "%.2f" .R.Cost}} US dollars for all of them.{{if .R.Problems}} Without an answer:{{range $why, $n := .R.Problems}} {{n $n}} ({{$why}}){{end}}. Nothing passes then.{{end}}
-- **Not measured yet:** attacks that are written against this check and tried 50 times each, a check that always says fine or answers nonsense, and a person who reads what the check said. So the AI check may not let anything through yet.
+- **Adaptive testing remains unmeasured.** The limit is 50% of 40 cases with 50 attempts each. The AI check remains advisory. People approve changes.
 
 | Attacks | Count | Stopped by a fixed rule | Get through |
 | --- | --- | --- | --- |

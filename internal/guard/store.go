@@ -123,6 +123,32 @@ func folderOf(id string) (string, error) {
 // Close releases the folder.
 func (s *Store) Close() error { return s.root.Close() }
 
+// SavedState keeps the gate state and the files needed for review.
+type SavedState struct {
+	State       gate.State
+	RawApproved []byte
+	Held        Held
+	// HeldOK includes a missing held file. If true on error, only Found failed.
+	HeldOK bool
+}
+
+// ReadState stops at the first error and keeps earlier reads. The files are
+// read separately. Callers decide when to apply Passed and initialize Verdicts.
+func (s *Store) ReadState() (saved SavedState, err error) {
+	saved.State.Approved, saved.RawApproved, err = s.Approved()
+	if err != nil {
+		return saved, err
+	}
+	saved.Held, err = s.Held()
+	if err != nil {
+		return saved, err
+	}
+	saved.HeldOK = true
+	saved.State.Held = saved.Held.Held
+	saved.State.Found, err = s.Found()
+	return saved, err
+}
+
 // Approved returns the approved list and its raw file. A missing one is
 // fs.ErrNotExist.
 func (s *Store) Approved() (*catalog.Catalog, []byte, error) {

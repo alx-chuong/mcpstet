@@ -237,6 +237,37 @@ func describe(r display.Review, about About) content {
 	return c
 }
 
+// FixedWords counts the guard page before the first click for the HISTOR
+// evaluation. The snapshot has no versions. Allow six fixed words for the
+// longest version line, excluding both version numbers.
+func (a About) FixedWords(r display.Review) int {
+	c := describe(r, a)
+	words := 6
+	count := func(values ...string) {
+		for _, v := range values {
+			for _, w := range strings.Fields(strings.ReplaceAll(v, "%q", "")) {
+				if strings.Trim(w, ",.:;()") != "" {
+					words++
+				}
+			}
+		}
+	}
+	count(c.Label, strings.TrimPrefix(c.Title, r.Server+": "), c.Lead.Text, c.Yes, c.No, c.Show)
+	for _, n := range c.Notes {
+		count(n.Label, n.Text)
+	}
+	for _, answer := range c.Answers {
+		count(answer.Question, answer.More)
+		for _, line := range answer.Lines {
+			count(line.Text)
+		}
+		for _, place := range answer.Places {
+			count(place.Label.Text)
+		}
+	}
+	return words
+}
+
 // place is lower for a card that matters more.
 func place(c display.Card) int {
 	switch {

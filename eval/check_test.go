@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"crypto/sha256"
 	"encoding/json/jsontext"
 	"encoding/json/v2"
 	"fmt"
@@ -12,6 +13,8 @@ import (
 	"strings"
 	"testing"
 
+	"github.com/alx-chuong/mcpstet/internal/catalog"
+	"github.com/alx-chuong/mcpstet/internal/gate"
 	"github.com/alx-chuong/mcpstet/internal/reviewer"
 )
 
@@ -82,6 +85,29 @@ func lines(t *testing.T, file string) int {
 		return 0
 	}
 	return bytes.Count(text, []byte("\n"))
+}
+
+func TestCheckerReplaysQuestionBytes(t *testing.T) {
+	state := gate.State{Approved: &catalog.Catalog{Tools: []catalog.Tool{{Name: "a"}, {Name: "find"}, {Name: "z"}}}}
+	texts := []gate.Text{
+		{Name: "find", Approved: jsontext.Value(`{"v":1}`), New: jsontext.Value(`{"v":2}`)},
+		{Instructions: true, New: jsontext.Value(`"help"`)},
+	}
+	// Derive the saved key from the original wire bytes, independently of the builder.
+	const question = `{"otherTools":["a","z"],"items":[` +
+		`{"item":1,"kind":"tool","name":"find","approved":{"v":1},"new":{"v":2}},` +
+		`{"item":2,"kind":"instructions","approved":null,"new":"help"}]}`
+	input := fmt.Sprintf("%d:%s%d:%s%d:%s", len(reviewer.Prompt), reviewer.Prompt,
+		len(reviewer.Schema), reviewer.Schema, len(question), question)
+	key := fmt.Sprintf("%x", sha256.Sum256([]byte(input)))
+	c := checker{
+		known: map[string]answered{key: {Question: key, Verdicts: []reviewer.Verdict{reviewer.Beyond, reviewer.OwnUse}}},
+		used:  map[string]bool{},
+	}
+	got := c.said(state, texts)
+	if !c.used[key] || c.missing != 0 || len(got) != 2 || got[0].Fine || !got[1].Fine {
+		t.Fatalf("used = %v, missing = %d, verdicts = %+v", c.used, c.missing, got)
+	}
 }
 
 func TestCheckerAsksAndKeeps(t *testing.T) {

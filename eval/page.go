@@ -62,7 +62,7 @@ func openSample(folder string) (*questions, error) {
 	folders := []string{folder}
 	if _, err := os.Stat(filepath.Join(folder, "labels.jsonl")); errors.Is(err, fs.ErrNotExist) {
 		folders = nil
-		for _, kind := range []string{readings, verdicts, trial} {
+		for _, kind := range []string{"summaries", "disagreements", "misses", readings, verdicts, trial} {
 			if _, err := os.Stat(filepath.Join(folder, kind)); err == nil {
 				folders = append(folders, filepath.Join(folder, kind))
 			}
@@ -127,6 +127,11 @@ func (p *questionList) lists(n int) (old, new *catalog.Catalog, err error) {
 }
 
 func (p *questionList) item(n int) (item, error) {
+	switch p.Kind {
+	case "summaries", "disagreements", "misses":
+		raw, err := os.ReadFile(filepath.Join(p.changes[n], "prompt.txt"))
+		return item{Raw: string(raw)}, err
+	}
 	raw, err := os.ReadFile(filepath.Join(p.changes[n], "1-difference.txt"))
 	if err != nil {
 		return item{}, err

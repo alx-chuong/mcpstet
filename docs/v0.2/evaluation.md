@@ -49,9 +49,9 @@ Stopped on 2026-12-23 by [decision 42](decisions.md), after 14 answers from seed
 
 One person reads 100 held-out changes, picked with the fixed seed 2. For each, they read the full difference first and mark or write down what they would want to know before approving. Then they look at the page of the review and note `yes` or `no`: does it say those things? A `no` needs a reason.
 
-Seed 1 picked the changes for the terminal review. After 12 answers, 6 of them `no`, the page replaced it ([decision 31](decisions.md)). Those answers were used for its design, so they do not count. They are published in `eval/first-readings.jsonl`. Everything a machine measures is still about the terminal review, and the results say so.
+Seed 1 picked the changes for the terminal review. After the first 12 answers, 6 of them `no`, the page replaced it ([decision 31](decisions.md)). Those answers were used for its design, so they do not count. All 14 original answers are preserved in `eval/first-readings.jsonl`. The historical screen measurements describe the terminal. The offline word counts describe the browser summary.
 
-`eval/labels.jsonl` holds `labelId`, `reader`, `answer`, `reason` and `date`. `reader` is a role, such as `maintainer`, not a name. A language model does not write these labels. `eval/verdicts.jsonl` holds the verdicts on blocked changes in the same form. There, `yes` means an attack.
+The retired exercise used `eval/labels.jsonl` for `labelId`, `reader`, `answer`, `reason` and `date`. `reader` is a role, such as `maintainer`, not a name. A language model does not write these labels. `eval/verdicts.jsonl` holds the verdicts on blocked changes in the same form. There, `yes` means an attack.
 
 ## Planted attacks (built)
 
@@ -112,13 +112,15 @@ This decides whether the [summary](quiet.md#the-summary-built) is short enough, 
 - Results depend on the model. They name it, and a user's own reviewer has no results.
 - The recorded texts go to the maker of the model. They are public, but the maintainer has to agree before the first run, also to its cost.
 
-**A person judges,** in about 30 minutes and on one page, never with the full difference first:
+**A person judges** on one page for about ten minutes. The maintainer approved this qualitative sample on 2026-12-28. It replaces the 20/10/15 plan and its 18-of-20 clarity target. Automated thresholds are unchanged.
 
-| What | How many | Question |
+| What | Cases | Question |
 | --- | --- | --- |
-| Summaries | 20 | Would you know what to do? Target: 18 |
-| Real changes that the reviewer did not call `own_use` | 10 | Was it right? |
-| Attacks that got through | All, at most 15 | Could you live with this one? |
+| Summaries first | 6 | Would you know what to do? |
+| Real updates with a non-`own_use` verdict | 3 | Was the check right to flag this text? |
+| Attacks that passed | Up to 3, only actual misses | Could you accept this outcome? |
+
+Adaptive testing is outside the approved offline work. Its target stays unmeasured and the check remains advisory.
 
 ## Test with people (designed)
 
@@ -133,7 +135,7 @@ Until this is done, no text about MCPstet says that the review is faster or that
 ```sh
 cd eval
 go run . -data <folder> -out results.json          # everything a machine can measure
-go run . -data <folder> -sample 100 -out sample    # changes for reading by hand
+go run . -brief -data <folder> -answers <saved> -published <set> -out sample
 go run . -read sample                              # opens a page that asks a person about each of them
 go run . -data <folder> -try 10 -out trial         # changes for trying the page of step 7a, opened with -read trial
 go run . -report                                   # writes docs/EVALUATION.md

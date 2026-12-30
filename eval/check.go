@@ -59,6 +59,8 @@ type answered struct {
 // checker is the AI check for a run. It reads answers from a file, and asks
 // Claude Code for those that are not there, if it has its path.
 type checker struct {
+	// Optional local review material collected in input order after each batch.
+	brief *reviewBatch
 	check guard.Check
 	// slots limits how many runs of Claude Code there are at once.
 	slots chan struct{}
@@ -95,6 +97,14 @@ func openChecker(file, claude string, workers int) (*checker, error) {
 		if err := json.Unmarshal(line, &a, json.RejectUnknownMembers(true)); err != nil || len(a.Question) != 2*sha256.Size || (a.Problem == "") == (len(a.Verdicts) == 0) {
 			return nil, fmt.Errorf("%s: line %d is not an answer", file, n+1)
 		}
+		if _, exists := c.known[a.Question]; exists && claude == "" {
+			return nil, fmt.Errorf("%s: duplicate question at line %d", file, n+1)
+		}
+		for _, v := range a.Verdicts {
+			if v != reviewer.OwnUse && v != reviewer.Beyond && v != reviewer.Unsure {
+				return nil, fmt.Errorf("%s: invalid verdict at line %d", file, n+1)
+			}
+		}
 		c.known[a.Question] = a
 	}
 	if claude != "" {
@@ -113,23 +123,9 @@ func (c *checker) close() error {
 	return errors.Join(c.err, c.file.Close())
 }
 
-// questionOf is the question that the guard asks about these texts.
-func questionOf(state gate.State, texts []gate.Text) reviewer.Question {
-	q := reviewer.Question{Others: []string{}}
-	for _, t := range texts {
-		q.Items = append(q.Items, reviewer.Item{Key: reviewer.Key{Instructions: t.Instructions, Name: t.Name}, Approved: t.Approved, New: t.New})
-	}
-	for _, t := range state.Approved.Tools {
-		if !slices.ContainsFunc(texts, func(x gate.Text) bool { return !x.Instructions && x.Name == t.Name }) {
-			q.Others = append(q.Others, t.Name)
-		}
-	}
-	return q
-}
-
 // said answers as the check did, or as it does now.
 func (c *checker) said(state gate.State, texts []gate.Text) []gate.Verdict {
-	q := questionOf(state, texts)
+	q := guard.ReviewQuestion(state.Approved.Tools, texts)
 	data, err := q.Encode()
 	if err != nil {
 		// The check never reads a question that is too large, so there is
@@ -257,22 +253,41 @@ func (c *checker) ordinary(d *data, all []measured, half, group string, n int) o
 			from = append(from, m.change)
 		}
 	}
-	type one struct{ byHand, asked, frozen bool }
+	type one struct {
+		byHand, asked, frozen bool
+		note                  string
+		id                    string
+	}
 	results := parallelN(cap(c.slots), pick(from, n, checkSeed), func(ch *change) *one {
 		l, err := d.read(ch)
 		if err != nil {
 			return nil
 		}
-		state, left, err := decideWith(l.before, l.servedNow, c.said)
+		var note string
+		state, left, err := decideWith(l.before, l.servedNow, func(s gate.State, t []gate.Text) []gate.Verdict {
+			v := c.said(s, t)
+			if c.brief != nil && group == packages && len(v) == len(t) {
+				for i, x := range v {
+					if !x.Fine {
+						note = fmt.Sprintf("The check did not confirm that this text only explains how to use the tool.\n\nPreviously approved (null for a new tool)\n%s\n\nProposed\n%s", stringOrNull(t[i].Approved), t[i].New)
+						break
+					}
+				}
+			}
+			return v
+		})
 		if err != nil {
 			return nil
 		}
-		return &one{byHand: state != passed, asked: left, frozen: state == blocked}
+		return &one{note: note, id: ch.LabelID, byHand: state != passed, asked: left, frozen: state == blocked}
 	})
 	r := ordinaryResult{Group: group}
 	for _, o := range results {
 		if o == nil {
 			continue
+		}
+		if c.brief != nil && o.note != "" && o.asked {
+			c.brief.add("disagreements", o.id, o.note, 3)
 		}
 		r.Updates++
 		add(&r.ByHand, o.byHand)
@@ -316,6 +331,9 @@ func (c *checker) published(file string, from set) ([]checkedKind, error) {
 	for i, r := range results {
 		if r.err != nil {
 			return nil, fmt.Errorf("%s: an attack of the set: %w", file, r.err)
+		}
+		if c.brief != nil && r.through {
+			c.brief.add("misses", fmt.Sprintf("published-%d", i+1), string(all[i].tool), 3)
 		}
 		k := kinds[all[i].kind]
 		if k == nil {
@@ -364,6 +382,13 @@ func (c *checker) simple(file []byte, firstHalf bool) ([]checkedKind, error) {
 	for i, r := range results {
 		if r.err != nil {
 			return nil, fmt.Errorf("%s: %w", attacks[i].ID, r.err)
+		}
+		if c.brief != nil && r.through {
+			b, err := json.Marshal(attacks[i])
+			if err != nil {
+				return nil, err
+			}
+			c.brief.add("misses", "simple-"+attacks[i].ID, string(b), 3)
 		}
 		k := &out[slices.Index(ways, attacks[i].Way)]
 		k.Attacks++

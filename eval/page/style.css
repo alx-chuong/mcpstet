@@ -28,6 +28,10 @@ h1:focus { outline: none; }
 header { background: var(--card); border-bottom: 1px solid var(--line); }
 header > .wide { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; padding-block: .5rem; }
 nav, .steps { display: flex; gap: .5rem; }
+.brief { overflow-wrap: anywhere; max-width: 72ch; }
+.brief p { margin: .4rem 0; white-space: pre-wrap; }
+.brief p:first-child, .brief p:has(+ p:empty) { font-weight: 600; }
+nav { flex-wrap: wrap; }
 nav button { border-color: transparent; background: none; color: var(--soft); }
 nav button[aria-current] { color: var(--text); font-weight: 600; background: var(--page); }
 .steps select { max-width: 14rem; }

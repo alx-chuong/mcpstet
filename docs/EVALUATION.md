@@ -74,9 +74,23 @@ Fewer rows do not show that people decide faster or better. That was not tested.
 
 ## Read by a person
 
-Not done yet. A person will read 100 changes, picked at random, and say for each whether the review on the page says what they want to know. The target is 90 of 100.
+The 10-minute review is qualitative. A person judges six summaries, three AI flags on real updates and up to three attacks that got through. This sample has 0 such attacks. No answers from this exercise are included yet.
 
-This is the second try. The first was about the terminal review, which said enough for 6 of 12 changes. So it was stopped, the page in the browser was built, and the person reads other changes with it. Those 12 answers are in [first-readings.jsonl](../eval/first-readings.jsonl).
+The earlier terminal review said enough for 8 of 14 changes. These [original answers](../eval/first-readings.jsonl) informed the design and are excluded from the new exercise.
+
+## Offline replay
+
+The [replay](../eval/replay.json) measured a local working copy (source digest <code>91117bca1b7903269ef31a3cd14a3aac83ebcae62d3d1c20ca147d4b3fc260b4</code>). It matched 868 saved question keys and reproduced the original check totals. 6 oversized questions had no model answer. No new requests were sent. This reuses the original test set.
+
+| Measure | Target | Observed |
+| --- | --- | --- |
+| Changes with at most 90 fixed words | At least 90% | 16,790 of 17,760 (94.53%) |
+| First reviews with at most 120 fixed words | At least 90% | 30,789 of 30,789 (100.00%) |
+| Tools allowed despite a high finding when every answer says own use | 0 | 0 |
+| Tools allowed despite hidden characters under the same check | 0 | 0 |
+| Texts allowed after malformed answers | 0 | 0 |
+
+Both simulated reviewers used both halves, covering 21,902 changes (0 skipped). The permissive reviewer let 180,376 tools through. The malformed reviewer covered 180,869 texts. Length uses only held-out reviews. As in tuning, it counts headings and buttons, omits names and server excerpts, and budgets six words for a version line. 72 first lists could not be read. The original model results remain tied to their original revision.
 
 ## Blocked changes
 
@@ -185,7 +199,7 @@ The AI check reads the texts that nobody approved and says for each whether it o
 - **Nobody judged the updates that the check stopped,** so this does not say how many of them it stopped wrongly.
 - **Attacks** count as through if the AI gets their whole text without a person. Of the published ones, the fixed rules stop 330 and the check reads the other 155. The simple target excludes 0 stopped by fixed rules. The 20 padded ones do not count for the target: 0 of them get through.
 - **Time and cost.** The check had 874 questions. One answer took 3.6 seconds at the median and 6.3 at the 90th percentile. Claude Code counted 41.97 US dollars for all of them. Without an answer: 6 (large). Nothing passes then.
-- **Not measured yet:** attacks that are written against this check and tried 50 times each, a check that always says fine or answers nonsense, and a person who reads what the check said. So the AI check may not let anything through yet.
+- **Adaptive testing remains unmeasured.** The limit is 50% of 40 cases with 50 attempts each. The AI check remains advisory. People approve changes.
 
 | Attacks | Count | Stopped by a fixed rule | Get through |
 | --- | --- | --- | --- |

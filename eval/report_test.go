@@ -13,7 +13,7 @@ import (
 
 // The published page has the numbers of the published run, and no others.
 func TestReportIsCurrent(t *testing.T) {
-	want, err := makeReport(resultsFile, labelsFile, verdictsFile)
+	want, err := makeReport(resultsFile, replayFile, verdictsFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		t.Skip("nothing is published yet")
 	}
@@ -67,7 +67,7 @@ func made(n int) (ids []string) {
 }
 
 func TestReport(t *testing.T) {
-	picked := made(100)
+	picked := made(6)
 	file := save(t, func(r *results) {
 		r.ToRead, r.ToJudge = picked, picked[:4]
 		for i := range r.Results {
@@ -85,7 +85,7 @@ func TestReport(t *testing.T) {
 	}
 	for _, want := range []string{
 		"| 70% | **69.99%, missed** |", "| 95% | 95.00% |", "| 0 | **1,234, missed** | 0 | 0 |",
-		"Not done yet. A person will read 100 changes", "Not judged yet. 4 of 1,001 changes", "All 60 were held.",
+		"10-minute", "Not judged yet. 4 of 1,001 changes", "All 60 were held.",
 		"All four are true, the last one even if every block were wrong.",
 	} {
 		if !strings.Contains(string(text), want) {
@@ -93,21 +93,15 @@ func TestReport(t *testing.T) {
 		}
 	}
 
-	labels := saveLabels(t, picked, func(i int, l *label) {
-		if i < 11 {
-			l.Answer, l.Reason = no, "a | b <i>"
-		}
-	})
 	verdicts := saveLabels(t, picked[:4], func(i int, l *label) {
 		if i == 0 {
 			l.Answer, l.Reason = no, "a warning"
 		}
 	})
-	if text, err = makeReport(file, labels, verdicts); err != nil {
+	if text, err = makeReport(file, "none", verdicts); err != nil {
 		t.Fatal(err)
 	}
 	for _, want := range []string{
-		"**89 of 100, under the target of 90**", "| `" + picked[10] + "` | a \\| b &lt;i> |",
 		"3 were attacks and 1 were not. So 0.10% of all 1,001", "| a warning |", "All four are true.",
 	} {
 		if !strings.Contains(string(text), want) {
@@ -121,15 +115,11 @@ func TestReport(t *testing.T) {
 	// A new rule blocks more changes than a person judged. The rest counts
 	// as wrong until someone reads it.
 	some := saveLabels(t, picked[:3], func(i int, l *label) { l.Answer, l.Reason = no, "a warning" })
-	if text, err = makeReport(file, labels, some); err != nil {
+	if text, err = makeReport(file, "none", some); err != nil {
 		t.Fatal(err)
 	}
 	if want := "A person read 3 of the 4 blocked changes. 0 were attacks and 3 were not. The other 1 are blocked by a rule that is newer than the reading, and nobody judged them yet. If all of them were blocked wrongly too, that is 0.40% of all 1,001 changes. The target is under 0.5%."; !strings.Contains(string(text), want) {
 		t.Errorf("no %q in\n%s", want, text)
-	}
-	// The reading of the reviews has to be whole.
-	if _, err = makeReport(file, saveLabels(t, picked[:99], func(int, *label) {}), verdicts); err == nil || !strings.Contains(err.Error(), "99 of 100 changes are answered") {
-		t.Error(err)
 	}
 }
 
@@ -162,7 +152,6 @@ func TestReportRefuses(t *testing.T) {
 			t.Errorf("%s: no error", name)
 		}
 	}
-	file := save(t, func(r *results) { r.ToRead = made(3) })
 	for want, change := range map[string]func(int, *label){
 		"2 changes":           nil,
 		"answered before":     func(i int, l *label) { l.LabelID = made(1)[0] },
@@ -177,7 +166,7 @@ func TestReportRefuses(t *testing.T) {
 		if change == nil {
 			ids, want, change = ids[:2], "2 of 3 changes are answered", func(int, *label) {}
 		}
-		if _, err := makeReport(file, saveLabels(t, ids, change), "none"); err == nil || !strings.Contains(err.Error(), want) {
+		if _, err := countAnswers(saveLabels(t, ids, change), made(3), true); err == nil || !strings.Contains(err.Error(), want) {
 			t.Errorf("want %q, got %v", want, err)
 		}
 	}

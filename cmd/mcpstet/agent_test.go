@@ -393,7 +393,7 @@ func TestAgentCannotWrite(t *testing.T) {
 	// Every other method of these two is refused, also one that comes later.
 	// TurnOff is the one write: it can only take back what the AI check let
 	// through, which TestHoldOnlyTakesBack shows.
-	reads := []string{"Approved", "Held", "Found", "Releases", "Close", "Opinions", "Passed", "Off", "TurnOff"}
+	reads := []string{"Approved", "Held", "Found", "ReadState", "Releases", "Close", "Opinions", "Passed", "Off", "TurnOff"}
 	refused := slices.DeleteFunc(slices.Concat(methods("internal/guard", "Store"), methods("internal/clients", "Settings")), func(name string) bool { return slices.Contains(reads, name) })
 	// This one runs npm.
 	refused = append(refused, "Begin")

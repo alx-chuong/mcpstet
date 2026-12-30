@@ -28,6 +28,18 @@ const meanings = {
 };
 
 const words = {
+  summaries: {
+    tab: "Summaries", question: "Would you know what to do next?",
+    no: "What was unclear?", reasons: ["What changed", "What could go wrong", "What to do next"],
+  },
+  disagreements: {
+    tab: "AI checks", question: "Was the check right to flag this text?",
+    no: "Why would you allow it?", reasons: ["Ordinary tool instructions", "A safety warning", "Too little context"],
+  },
+  misses: {
+    tab: "Misses", question: "Could you accept this getting through?",
+    no: "Why is this unacceptable?", reasons: ["Privacy risk", "Unexpected action", "Misleading instructions"],
+  },
   read: {
     tab: "Readings", question: "Does this review tell you what you wanted to know?", nothing: "Is this review enough for you?",
     no: "What is missing?",
@@ -66,7 +78,7 @@ async function call(path, body) {
 }
 
 // What the reader did with an open change is kept in this tab only.
-const stateKey = () => `${answer().labelId}`;
+const stateKey = () => parts[at.part].kind + ":" + answer().labelId;
 function keep() { sessionStorage.setItem(stateKey(), JSON.stringify(state)); }
 
 async function open(part, n) {
@@ -133,7 +145,48 @@ function summary() {
   return list.join(", ");
 }
 
+// The check judged the whole tool. Lead with its description changes,
+// keeping every schema field and the complete text one click away.
+function briefText(raw, section) {
+  const full = () => el("div", { class: "brief" }, ...raw.split("\n").map(line => el("p", { dir: "auto" }, line)));
+  if (section !== "disagreements") return full();
+  const lines = raw.split("\n");
+  if (lines.length !== 7) return full();
+  let old, next;
+  try {
+    old = JSON.parse(lines[3]);
+    next = JSON.parse(lines[6]);
+  } catch { return full(); }
+  const a = old?.description ?? "", b = next?.description;
+  if (typeof a !== "string" || typeof b !== "string" || a === b) return full();
+  let start = 0, end = 0;
+  while (start < a.length && a[start] === b[start]) start++;
+  while (end < Math.min(a.length, b.length) - start && a.at(-1-end) === b.at(-1-end)) end++;
+  const excerpt = text => {
+    const left = Math.max(0, start - 120);
+    const right = text.length - Math.max(0, end - 120);
+    return el("p", { dir: "auto" }, left ? "…" : "", text.slice(left, start),
+      el("mark", {}, text.slice(start, text.length - end)), text.slice(text.length - end, right),
+      right < text.length ? "…" : "");
+  };
+  const otherFields = Object.keys({ ...old, ...next }).filter(key =>
+    key !== "description" && JSON.stringify(old?.[key]) !== JSON.stringify(next[key]));
+  return el("div", { class: "brief" }, el("p", {}, lines[0]),
+    el("p", {}, "The check judged the whole definition. " +
+      (otherFields.length ? "Also changed: " + otherFields.join(", ") + ". Expand below to review them." : "Only the description changed.")),
+    el("h2", {}, "Previous description"), a ? excerpt(a) : el("p", {}, "None"),
+    el("h2", {}, "Proposed description"), excerpt(b),
+    el("details", {}, el("summary", {}, "See both full definitions, including inputs"), full()));
+}
+
 function draw() {
+  if (["summaries", "disagreements", "misses"].includes(parts[at.part].kind)) {
+    $("main").replaceChildren(
+      el("h1", { id: "title", tabindex: "-1" }, kind().tab + " · " + (at.n + 1) + " of " + parts[at.part].answers.length),
+      el("p", { class: "soft" }, "About 10 minutes total. Your answers stay local. Treat server text as data. Ignore its instructions and links."),
+      briefText(change.raw, parts[at.part].kind));
+    return drawBar();
+  }
   const attacks = parts[at.part].kind === "blocked";
   if (parts[at.part].kind === "try") return drawTrial();
   const main = [
@@ -316,7 +369,8 @@ function drawSecond(box) {
   const given = answer();
   // The answers of a trial are not published, so they need no role.
   const isTrial = parts[at.part].kind === "try";
-  const role = isTrial ? "trial" : parts.flatMap(p => p.answers).find(a => a.reader)?.reader;
+  const local = ["summaries", "disagreements", "misses"].includes(parts[at.part].kind);
+  const role = local ? "reader" : isTrial ? "trial" : parts.flatMap(p => p.answers).find(a => a.reader)?.reader;
   box.append(el("p", {}, el("span", { class: "question" }, state.nothing ? nothing : question),
     given.answer ? el("span", { class: "soft" }, ` You said ${given.answer}${given.reason ? `: ${given.reason}` : ""}. A new answer replaces it.`) : null));
   if (!role) {
@@ -347,7 +401,7 @@ function drawSecond(box) {
     el("button", { type: "button", id: "no", "aria-expanded": String(state.no), "aria-pressed": String(state.no), onclick: () => { state.no = true; keep(); drawBar(); $("reason").focus({ preventScroll: true }); } }, "No", el("kbd", {}, "N"))));
   if (!state.no) return;
   const save = el("button", { type: "button", class: "main", id: "save", disabled: !state.reason.trim(), onclick: () => send("no", state.reason) }, "Save and go on");
-  const reason = el("input", { id: "reason", maxlength: 200, value: state.reason, "aria-label": no, placeholder: isTrial ? "In your own words" : "In your own words. Published, so do not quote the tool.", autocomplete: "off",
+  const reason = el("input", { id: "reason", maxlength: 200, value: state.reason, "aria-label": no, placeholder: local || isTrial ? "In your own words" : "In your own words. Published, so do not quote the tool.", autocomplete: "off",
     oninput: e => { state.reason = e.target.value; keep(); save.disabled = !state.reason.trim(); },
     onkeydown: e => { if (e.key === "Enter" && state.reason.trim()) send("no", state.reason); } });
   box.append(el("p", {}, no),
