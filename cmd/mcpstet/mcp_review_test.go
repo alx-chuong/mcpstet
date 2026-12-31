@@ -36,7 +36,7 @@ func TestReviewDamagedStoreGivesCommand(t *testing.T) {
 	d.expect(0, d.connect("tickets", hello, listing))
 	d.write(d.data("held.json"), "broken-secret")
 	got := d.asAgent([2]string{"mcpstet_review", "{}"})
-	if len(got) != 1 || got[0] != "The user can run mcpstet guard review in their terminal." {
+	if len(got) != 1 || got[0] != "MCPstet could not read what waits. The user can run mcpstet guard review in their terminal." {
 		t.Fatal(got)
 	}
 }

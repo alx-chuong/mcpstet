@@ -31,9 +31,10 @@ A yes that nobody gave opens a page and approves nothing. It becomes dangerous o
 | Situation | What the tool does |
 | --- | --- |
 | Nothing waits | Says so, without a question |
-| The app did not say that it can show forms, or there is no screen, as with SSH | Gives the command for the terminal, without a question |
+| The app did not say that it can show forms, or there is no screen, as with SSH | Says which of the two it is and gives the command for the terminal, without a question |
 | A question or a review from this session is open | Says so, without a question |
-| The last question was less than 5 minutes ago, whatever the answer | Gives the command, without a question |
+| The last question was less than 5 minutes ago, whatever the answer | Says so and gives the command, without a question |
+| What waits cannot be read | Says so and gives the command, without a question |
 | **Yes** | Opens the review. Once the page is there, it says: `The review is open in the user's browser. Only the user can decide there.` |
 | **No, or closed** | Says that nothing was opened, and gives the command |
 

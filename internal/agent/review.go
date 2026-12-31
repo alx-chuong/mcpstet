@@ -17,6 +17,10 @@ const (
 	question   = "Changes wait for your decision. Open the review in your browser? Nothing is approved before you decide there."
 	command    = "The user can run mcpstet guard review in their terminal."
 	notOpened  = "Nothing was opened. " + command
+	noForms    = "This app did not say that it can show the question. " + command
+	noScreen   = "MCPstet found no screen for a browser. " + command
+	tooSoon    = "MCPstet asked less than 5 minutes ago. " + command
+	unreadable = "MCPstet could not read what waits. " + command
 	nothing    = "No changes are waiting."
 	busy       = "A question or review is already open."
 	opened     = "The review is open in the user's browser. Only the user can decide there."
@@ -91,16 +95,20 @@ func (s *session) ask(call *reply) any {
 		return say(call, busy)
 	}
 	if s.Waiting == nil {
-		return say(call, command)
+		return say(call, unreadable)
 	}
 	waiting, err := s.Waiting()
 	switch {
 	case err != nil:
-		return say(call, command)
+		return say(call, unreadable)
 	case !waiting:
 		return say(call, nothing)
-	case !s.forms || !s.Screen || s.StartReview == nil || time.Since(s.last) < 5*time.Minute:
-		return say(call, command)
+	case !s.forms:
+		return say(call, noForms)
+	case !s.Screen || s.StartReview == nil:
+		return say(call, noScreen)
+	case time.Since(s.last) < 5*time.Minute:
+		return say(call, tooSoon)
 	}
 	s.last = time.Now()
 	s.number++

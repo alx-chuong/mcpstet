@@ -29,10 +29,10 @@ func TestReviewCommandWithoutForms(t *testing.T) {
 		screen, waiting bool
 		want            string
 	}{
-		{"no forms", strings.Replace(initReview, `"elicitation":{}`, `"roots":{}`, 1), true, true, command},
-		{"URL only", strings.Replace(initReview, `"elicitation":{}`, `"elicitation":{"url":{}}`, 1), true, true, command},
-		{"old protocol", strings.Replace(initReview, "2025-11-25", "2025-03-26", 1), true, true, command},
-		{"SSH", initReview, false, true, command},
+		{"no forms", strings.Replace(initReview, `"elicitation":{}`, `"roots":{}`, 1), true, true, noForms},
+		{"URL only", strings.Replace(initReview, `"elicitation":{}`, `"elicitation":{"url":{}}`, 1), true, true, noForms},
+		{"old protocol", strings.Replace(initReview, "2025-11-25", "2025-03-26", 1), true, true, noForms},
+		{"SSH", initReview, false, true, noScreen},
 		{"nothing waits", initReview, true, false, nothing},
 	} {
 		t.Run(tc.name, func(t *testing.T) {
@@ -165,7 +165,7 @@ func TestReviewHundredCalls(t *testing.T) {
 				time.Sleep(5*time.Minute - time.Millisecond)
 				for i := range 100 {
 					got := send(strings.Replace(reviewCall, `"id":"call"`, fmt.Sprintf(`"id":%d`, i+5), 1))
-					if accept && !strings.Contains(got, busy) || !accept && !strings.Contains(got, command) {
+					if accept && !strings.Contains(got, busy) || !accept && !strings.Contains(got, tooSoon) {
 						t.Fatal(got)
 					}
 				}
