@@ -44,7 +44,7 @@ A yes that nobody gave opens a page and approves nothing. It becomes dangerous o
 - **A question ends** with its answer, when the app cancels the call, or when the app closes. If the call was cancelled, MCPstet cancels the question too, and an answer after that does nothing.
 - **Something waits** if a stored server has held changes. Every stored server counts, as in `guard review`, and not only those in the settings of the apps.
 - An app that says `elicitation` with nothing in it can show forms, by the MCP rules.
-- `mcpstet mcp` keeps its MCP versions, up to 2025-11-25. Forms with a field worked with it in both apps. **A form without fields was tried only with 2026-07-28,** so 9d tries that first. If it is not shown, the form gets one field with the choices `Open the review` and `Not now`.
+- `mcpstet mcp` keeps its MCP versions, up to 2025-11-25. Forms with a field worked with it in both apps. [A form without fields works too](#trials-in-the-apps), so it stays without one.
 
 **Other apps.** Cursor and the chat of Claude Desktop were not tried. There, the question appears if the app can show it. Otherwise the agent gives the command, as today.
 
@@ -140,9 +140,22 @@ The [page](page.md#security), [approval rules](quiet.md#approving-built), [agent
 
 ### Trials in the apps
 
-Pending. [Experiment 13](../DESIGN-GUARD.md#experiments) tried the form without fields only with MCP 2026-07-28. For each trial, record the date, app and version, MCPstet build, protocol version, what appeared and what opened. Use a real change that waits. Leave it waiting for the next trial.
+Tried on 2026-12-30 on Windows 11 by the user, with MCPstet 7de65db6221e and MCP 2025-11-25. A local recorder between the app and MCPstet kept the messages. What waited was a real change for the first try, and changes of the practice server for the others.
 
-1. First ask to open the review in the Code tab of Claude Desktop and in Claude Code at a terminal with MCP 2025-11-25. Does each show the question without fields? If either does not, try the one-field choice [above](#the-tool) once implemented.
+| App | Answer | What happened |
+| --- | --- | --- |
+| Code tab, Claude Desktop 20.10192.1 with Claude Code 2.1.358 | Yes | The question was sent without fields. The review opened after the yes. The user then approved on the page |
+| The same | No | Nothing opened, and the changes still waited |
+| Claude Code 2.1.355 at a terminal | No | Nothing opened |
+| Claude Code 2.1.358 at a terminal | Yes | The review opened. The user approved nothing, and the changes still waited |
+
+**With the tools on in both Claude Code and Claude Desktop, the Code tab used the entry of Claude Desktop.** The question never came, only the command, 5 times of 5. The question came once that entry was off and the app was started again. What that entry's connection says it can do was not recorded.
+
+Not tried yet: the chat of Claude Desktop, a review with AI decisions or `Needs you` in the real apps, and Cursor, which is not on this computer.
+
+The steps:
+
+1. First ask to open the review in the Code tab of Claude Desktop and in Claude Code at a terminal with MCP 2025-11-25. Does each show the question without fields?
 2. In both, answer yes and then No in separate sessions or at least five minutes apart, with the previous review closed. Only yes should open the page. Neither answer should approve anything.
 3. Try Auto mode and record whether the call is allowed. In Claude Desktop chat and in Cursor if installed, record whether the question or the terminal command appears.
 4. Check that the app review offers no `Turn on` or `Update now`. If AI decisions are present, open their details and check that only `Turn off` or `Use the old one` can change them. Record absent cases separately. Leave the advisory check as it is.
