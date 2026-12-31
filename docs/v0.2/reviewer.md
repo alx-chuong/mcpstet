@@ -115,7 +115,7 @@ The numbers 150, 300 and 72 are proposals. Step 8f sets them on the `tuning` hal
 
 ## Tools for the user's agent (built)
 
-`mcpstet guard agent on` adds an MCP server called `mcpstet` to the apps it finds, after asking. It runs `mcpstet mcp` on this computer. `guard agent off` removes it. `guard on` leaves it alone. [Change 30](changes.md) has the details.
+`mcpstet guard agent on` adds an MCP server called `mcpstet` to the apps it finds, after asking. If Claude Code can have it, Claude Desktop is left out unless `--app claude-desktop` names it ([why](asking.md#trials-in-the-apps)). It runs `mcpstet mcp` on this computer. `guard agent off` removes it. `guard on` leaves it alone. [Change 30](changes.md) has the details.
 
 | Tool | What it returns or does |
 | --- | --- |

@@ -133,8 +133,10 @@ two scopes. That is expected: do not remove either one. The guard also leaves a 
 - **Your AI can tell you what waits,** if you want that. `mcpstet guard agent on` adds a small MCP
   server to your apps, after asking. Your AI can then say which server changed, what the change can
   newly do and which command opens the review. It can ask you to open the review in your browser.
-  A yes approves nothing. For `Needs you`, start `mcpstet guard review` in a terminal and type
-  the server's name when asked. Start a review in a terminal for `Turn on` or `Update now` too.
+  A yes approves nothing. Claude Desktop is left out if you have Claude Code, because the question
+  would not show in its Code tab. For its chat, add `--app claude-desktop`. For `Needs you`, start
+  `mcpstet guard review` in a terminal and type the server's name when asked. Start a review in a
+  terminal for `Turn on` or `Update now` too.
   Your AI gets the names of new tools, but no other new text of a server, unless you add
   `--text`. `mcpstet guard agent off` removes it.
 

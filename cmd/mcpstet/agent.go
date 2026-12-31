@@ -28,10 +28,23 @@ func (a app) agentOn(c computer, in guardInput) (int, error) {
 	if a.noneFound(c) {
 		return code, nil
 	}
+	// The Code tab of Claude Desktop would use the entry of Claude Desktop, and
+	// then the question about a review never shows.
+	inCode := in.app == "" && slices.ContainsFunc(c.settings, func(s *clients.Settings) bool {
+		return s.App == clients.ClaudeCode && s.TakesAgent() && s.CheckAgent() == nil
+	})
 	var chosen []*clients.Settings
 	on := false
 	for _, s := range c.settings {
 		if !s.TakesAgent() {
+			continue
+		}
+		if inCode && s.App == clients.ClaudeDesktop {
+			if s.Agent != nil {
+				a.say("Claude Desktop has these tools too, so its Code tab cannot ask you to open a\nreview. To change that, run mcpstet guard agent off --app claude-desktop.\n\n")
+			} else {
+				a.say("Claude Desktop is left out, because its Code tab could then not ask you to open\na review. Its chat goes without these tools. To add them there all the same, run\nmcpstet guard agent on --app claude-desktop.\n\n")
+			}
 			continue
 		}
 		err := s.CheckAgent()

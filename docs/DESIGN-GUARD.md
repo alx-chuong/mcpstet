@@ -203,7 +203,7 @@ For Claude Code it reads `~/.claude.json`, or the one in `CLAUDE_CONFIG_DIR` if 
 - An entry that already runs `mcpstet guard run` is never wrapped twice.
 - An entry without `args` has an empty list after `guard off`. Every other one is as it was.
 - A server whose `env` sets `HOME` or `USERPROFILE` is not protected, because the guard would look for its approvals in that folder.
-- `guard agent on` adds one entry, `mcpstet`, at the end of the user's own servers, and `guard agent off` takes it out again with every other byte as it was. The list of a project is never changed for this. An entry of that name that is not MCPstet's own is left alone. `guard on` and `guard off` leave MCPstet's own entry alone.
+- `guard agent on` adds one entry, `mcpstet`, at the end of the user's own servers, and `guard agent off` takes it out again with every other byte as it was. The list of a project is never changed for this. If Claude Code can have it, Claude Desktop is left out unless `--app` names it. An entry of that name that is not MCPstet's own is left alone. `guard on` and `guard off` leave MCPstet's own entry alone.
 - `${VAR}` references stay in the entry for the client to fill in. `guard on` fills them in from its own environment to start the server, and skips the server with a message if one is not set and has no default.
 
 **Id.** The config name in the form baselines allow, cut to 54 characters, then `-` and the first 8 hexadecimal digits of the SHA-256 of the settings file path, scope, project path and config name. Commands accept the plain name when it matches only one server.

@@ -212,11 +212,19 @@ func TestAgentInEachApp(t *testing.T) {
 	if d.read(files["claude-code"]) != before[files["claude-code"]] || d.read(files["cursor"]) == before[files["cursor"]] {
 		t.Error("--app cursor changed another app, or not Cursor")
 	}
-	got := d.expect(0, d.guard([]string{"y"}, "agent", "on"), "start Claude Code again", "quit Claude Desktop completely")
+	got := d.expect(0, d.guard([]string{"y"}, "agent", "on"), "start Claude Code again", "Claude Desktop is left out", "agent on --app claude-desktop")
 	if strings.Contains(got.stdout, "Cursor") || strings.Contains(got.stdout, "cursor") {
 		t.Errorf("Cursor has it already: %s", got.stdout)
 	}
-	d.expect(0, d.guard(nil, "agent", "on"), "on already")
+	if d.read(files["claude-desktop"]) != before[files["claude-desktop"]] {
+		t.Error("Claude Desktop was changed without being named")
+	}
+	d.expect(0, d.guard([]string{"y"}, "agent", "on", "--app", "claude-desktop"), "quit Claude Desktop completely")
+	own := d.read(files["claude-desktop"])
+	d.expect(0, d.guard(nil, "agent", "on"), "on already", "agent off --app claude-desktop")
+	if d.read(files["claude-desktop"]) != own {
+		t.Error("the entry of Claude Desktop was changed without being named")
+	}
 	for app, file := range files {
 		if d.read(file) == before[file] {
 			t.Errorf("%s was not changed", app)
@@ -230,6 +238,17 @@ func TestAgentInEachApp(t *testing.T) {
 		if got := d.read(file); got != want {
 			t.Errorf("%s came back as %q, want %q", file, got, want)
 		}
+	}
+}
+
+// Claude Desktop is left out only if Claude Code can have the tools.
+func TestAgentInDesktopAlone(t *testing.T) {
+	d := newDesk(t)
+	d.write(d.settings, `{"mcpServers": null}`)
+	file := d.desktop(`{"mcpServers": { }}`)
+	got := d.expect(3, d.guard([]string{"y"}, "agent", "on"), "quit Claude Desktop completely")
+	if strings.Contains(got.stdout, "left out") || !strings.Contains(d.read(file), `"mcpstet"`) {
+		t.Errorf("%s\n%s", got.stdout, d.read(file))
 	}
 }
 

@@ -95,6 +95,7 @@ approve every change.
 
 guard agent on adds a small server called mcpstet to the settings of your apps.
 Your AI gets facts from it in fixed words, and cannot approve anything.
+Claude Desktop is left out if Claude Code can have it, unless --app names it.
 
 The guard compares what servers say about their tools. It does not check what
 their code does, and it does not cover remote servers.

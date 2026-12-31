@@ -37,8 +37,8 @@ command line or the report format; the baseline format changes only with a new
 - `mcpstet guard review` without a server shows one list of everything that waits, the most
   urgent first. `Approve all` approves the changes in which nothing unusual was found. A frozen
   tool is decided on its own, so it does not hold up the other changes of its server.
-- `mcpstet guard agent on` adds a small MCP server to Claude Code, Claude Desktop and Cursor,
-  after asking. Your AI can then tell you what waits or is frozen, what a change can newly do
+- `mcpstet guard agent on` adds a small MCP server to Claude Code and Cursor, after asking. It
+  leaves out Claude Desktop if Claude Code has it, unless you add `--app claude-desktop`. Your AI can then tell you what waits or is frozen, what a change can newly do
   and which command reviews it. It cannot approve anything. It gets the names of new tools, but
   no other new text of a server, unless you add `--text`. `guard agent off` removes it.
 - With the agent tools on, `mcpstet_review` can ask to open the browser review. A yes approves

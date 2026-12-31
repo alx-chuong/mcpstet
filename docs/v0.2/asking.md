@@ -149,7 +149,7 @@ Tried on 2026-12-30 on Windows 11 by the user, with MCPstet 7de65db6221e and MCP
 | Claude Code 2.1.355 at a terminal | No | Nothing opened |
 | Claude Code 2.1.358 at a terminal | Yes | The review opened. The user approved nothing, and the changes still waited |
 
-**With the tools on in both Claude Code and Claude Desktop, the Code tab used the entry of Claude Desktop.** The question never came, only the command, 5 times of 5. The question came once that entry was off and the app was started again. What that entry's connection says it can do was not recorded.
+**With the tools on in both Claude Code and Claude Desktop, the Code tab used the entry of Claude Desktop.** The question never came, only the command, 5 times of 5. The question came once that entry was off and the app was started again. What that entry's connection says it can do was not recorded. So `guard agent on` leaves out Claude Desktop if Claude Code can have the tools, and the chat of Claude Desktop goes without them. `--app claude-desktop` adds them there. Chosen by the user on 2026-12-30. Rejected: adding both with a warning.
 
 Not tried yet: the chat of Claude Desktop, a review with AI decisions or `Needs you` in the real apps, and Cursor, which is not on this computer.
 
