@@ -100,7 +100,7 @@ v0.2.0 is released when all of these are true. The release notes list the result
 
 Until then the README says that the guard is not released, as today. The log of real use holds counts and dates, no tool names or texts of private servers.
 
-**Before the gates** ([decision 44](decisions.md), [step 9a](slices.md#9a-real-use-and-a-preview-build)). The maintainer uses the guard from now on, before the list exists. Those days do not count for the gate, and what they find is fixed first. Once the list is built, a preview build `v0.2.0-alpha.1` goes out as a prerelease, with the usual release steps and a yes to the tag. The README names it as a preview and still says that the guard is not released.
+**Before the gates** ([decision 44](decisions.md), [step 9a](slices.md#9a-real-use-and-a-preview-build)). The maintainer uses the guard from now on, before the list exists. Those days do not count for the gate, and what they find is fixed first. The preview is `v0.2.0-rc.1`, a prerelease with the usual release steps and a yes to the tag. It takes the place of `v0.2.0-alpha.1` ([change 51](changes.md)), and the gates are proved with it. The README names it as a preview and still says that the guard is not released.
 
 If "Shown whole", "On one screen" or the judged summaries miss their target, the release waits for one round of changes on the `tuning` half. After that it can go out with the missed number published.
 
