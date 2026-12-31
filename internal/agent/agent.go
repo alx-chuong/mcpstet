@@ -1,8 +1,8 @@
 // Package agent answers the user's AI agent when it asks what the guard holds
 // back. It is an MCP server on standard input and output. It gives facts in
 // fixed words and numbers, and no text of a server, unless the user turned that
-// on. It does no I/O of its own. All that it can change is to hold back what the
-// AI check let through or could let through.
+// on. It can hold back what the AI check let through or could let through,
+// and ask the app to open a review. It cannot approve anything.
 package agent
 
 import (
@@ -69,7 +69,7 @@ const (
 
 // Fixed sentences for the agent.
 const (
-	onlyTheUser = "Only the user can approve or unfreeze something. They do it in a review, which they open with the command in toReview in a terminal of their own. Give them the command."
+	onlyTheUser = "Only the user can approve or unfreeze something. If they want to decide, use mcpstet_review or give them the command in toReview. Needs you requires the command in their own terminal."
 	notChecked  = "Plugin servers, claude.ai connectors, Claude Desktop extensions and other apps are not checked."
 	seeStatus   = "The user can run mcpstet guard status to see why."
 	partly      = "It can offer tools that MCPstet cannot list, so it is only partly protected."

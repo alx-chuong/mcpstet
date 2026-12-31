@@ -47,7 +47,7 @@ Out of scope: everything under [Not in v0.2](README.md#not-in-v02), and the opti
 | 9a | Real use, and a preview build | none | | 8g, 9c | to do, needs a person |
 | 9b | The server's version in the summary | 8c | | | Done (ee16be4) |
 | 9c | Asking inside the app: experiment and design | 8c | | 8g, 9a | Done (d3d25fe). The chat of Claude Desktop and Cursor were not tried |
-| 9d | Asking inside the app: build | 9c, 8g | | | to do, needs a person for the tries in the apps |
+| 9d | Asking inside the app: build | 9c, 8g | | | Built. [Trials in the apps](asking.md#tests) pending |
 | 9e | New releases wait | 9b | | 9a, 9d | Done (67907e7) |
 | 9f | What a calm review shows | 8c, 9b | | 9a, 9e | Done (920fde7, 07e71a1) |
 | 9g | Security fixes, and what waits | 9e | | 8d, 9a, 9d | Done (4f38a55) |

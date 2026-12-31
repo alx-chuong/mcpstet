@@ -6,6 +6,7 @@
 package page
 
 import (
+	"bytes"
 	"context"
 	"crypto/rand"
 	"crypto/subtle"
@@ -75,6 +76,9 @@ type Page struct {
 	// last asked for anything.
 	waiting int
 	seen    time.Time
+	// An app review has no terminal waiting for a lost tab.
+	entered chan struct{}
+	idle    *time.Timer
 }
 
 // state is what the page shows. A new one has a higher version.
@@ -97,8 +101,9 @@ type review struct {
 	// name has to come with an approval, unless it is "".
 	name string
 	// decided is closed after approved is set.
-	decided  chan struct{}
-	approved bool
+	decided      chan struct{}
+	approved     bool
+	terminalOnly bool
 	// off means that the review offers to turn something off, and turned that
 	// the person did.
 	off, turned bool
@@ -110,12 +115,38 @@ type review struct {
 // Open serves the page and opens its link with start, which is Browser outside
 // of tests.
 func Open(start func(url string) error) (*Page, error) {
+	return open(start, nil)
+}
+
+// OpenForApp waits for the browser to exchange its key. Once it has,
+// losing the page for two minutes ends the review too.
+func OpenForApp(ctx context.Context, stop context.CancelFunc, start func(string) error) (*Page, error) {
+	entered := make(chan struct{})
+	p, err := open(start, entered)
+	if err != nil {
+		return nil, err
+	}
+	select {
+	case <-ctx.Done():
+		p.server.Close()
+		return nil, ctx.Err()
+	case <-entered:
+		p.mu.Lock()
+		p.idle = time.AfterFunc(away, stop)
+		p.mu.Unlock()
+		return p, nil
+	}
+}
+
+const away = 2 * time.Minute
+
+func open(start func(string) error, entered chan struct{}) (*Page, error) {
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		return nil, err
 	}
 	p := &Page{
-		host: listener.Addr().String(), start: start,
+		host: listener.Addr().String(), start: start, entered: entered,
 		now:     state{Version: 1, Kind: "wait"},
 		changed: make(chan struct{}), told: make(chan struct{}),
 	}
@@ -176,12 +207,16 @@ var ErrOff = errors.New("turned off")
 // Ask shows a review and waits for the decision. If ctx ends first, the page
 // can no longer decide, and Ask returns its error.
 func (p *Page) Ask(ctx context.Context, r display.Review, about About) (approved bool, err error) {
+	if p.entered != nil && (about.Command == GuardPassed || about.Summary(r).Level == display.LevelHigh) {
+		about.TerminalOnly = true
+	}
 	c := describe(r, about)
 	body, err := json.Marshal(c)
 	if err != nil {
 		return false, err
 	}
 	w := &review{id: secret(), ctx: ctx, body: body, decided: make(chan struct{}), off: c.Off != ""}
+	w.terminalOnly = about.TerminalOnly
 	if c.NeedsName {
 		w.name = r.Server
 	}
@@ -238,6 +273,10 @@ func (p *Page) Say(m Message) {
 // the ones from Say.
 func (p *Page) Close(m Message) {
 	p.mu.Lock()
+	if p.idle != nil {
+		p.idle.Stop()
+		p.idle = nil
+	}
 	p.set("end", "", m)
 	// Nobody is there if the tab was closed.
 	there := p.waiting > 0 || time.Since(p.seen) < goodbye
@@ -266,6 +305,9 @@ func (p *Page) handler() http.Handler {
 			panic(err) // It is part of the program.
 		}
 		if path == "index.html" {
+			if p.entered != nil {
+				b = bytes.Replace(b, []byte("<body>"), []byte("<body data-app>"), 1)
+			}
 			path = "{$}"
 		}
 		mux.HandleFunc("GET /"+path, func(w http.ResponseWriter, r *http.Request) {
@@ -359,6 +401,9 @@ func (p *Page) opened(w http.ResponseWriter, r *http.Request) {
 	p.used = append(p.used, p.key)
 	p.key, p.session = "", secret()
 	write(w, map[string]string{"session": p.session})
+	if p.entered != nil && len(p.used) == 1 {
+		close(p.entered)
+	}
 }
 
 // stopTwice ends everything, because two programs have the link. It needs the
@@ -368,9 +413,13 @@ func (p *Page) stopTwice() {
 	if w := p.review; w != nil && !w.done() {
 		close(w.decided)
 	}
+	next := "Run the command again to go on. With --terminal, the review stays in the terminal."
+	if p.entered != nil {
+		next = "Run mcpstet guard review --terminal to continue in a terminal."
+	}
 	p.set("end", "", Message{Title: "The review was stopped", Lines: []string{
 		"This link was opened twice, so another program may have it. Nothing more was approved.",
-		"Run the command again to go on. With --terminal, the review stays in the terminal.",
+		next,
 	}})
 }
 
@@ -387,6 +436,9 @@ func (w *review) done() bool {
 func (p *Page) allowed(w http.ResponseWriter, r *http.Request) bool {
 	if p.session != "" && same(r.Header.Get(header), p.session) {
 		p.seen = time.Now()
+		if p.idle != nil {
+			p.idle.Reset(away)
+		}
 		return true
 	}
 	refuse(w, http.StatusForbidden, "old")
@@ -433,6 +485,9 @@ func (p *Page) state(w http.ResponseWriter, r *http.Request) {
 			// The tab was closed, or the browser with it.
 			p.mu.Lock()
 			p.waiting, p.seen = p.waiting-1, time.Time{}
+			if p.idle != nil {
+				p.idle.Reset(away)
+			}
 			p.mu.Unlock()
 			return
 		}
@@ -443,16 +498,19 @@ func (p *Page) state(w http.ResponseWriter, r *http.Request) {
 // show sends the review that waits.
 func (p *Page) show(w http.ResponseWriter, r *http.Request) {
 	p.mu.Lock()
-	defer p.mu.Unlock()
 	if !p.allowed(w, r) {
+		p.mu.Unlock()
 		return
 	}
 	if p.review == nil || !same(r.PathValue("id"), p.review.id) {
+		p.mu.Unlock()
 		refuse(w, http.StatusConflict, "over")
 		return
 	}
+	body := p.review.body
+	p.mu.Unlock()
 	w.Header().Set("Content-Type", "application/json")
-	w.Write(p.review.body)
+	w.Write(body)
 }
 
 // decide takes the decision about the review that waits, once.
@@ -479,6 +537,9 @@ func (p *Page) decide(w http.ResponseWriter, r *http.Request) {
 		return
 	case in.Off && (!now.off || in.Approve):
 		refuse(w, http.StatusBadRequest, "unreadable")
+		return
+	case in.Approve && now.terminalOnly:
+		refuse(w, http.StatusForbidden, "terminal")
 		return
 	case in.Approve && now.name != "" && in.Name != now.name:
 		refuse(w, http.StatusForbidden, "name")

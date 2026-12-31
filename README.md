@@ -132,9 +132,13 @@ two scopes. That is expected: do not remove either one. The guard also leaves a 
   `mcpstet guard check off` turns it off.
 - **Your AI can tell you what waits,** if you want that. `mcpstet guard agent on` adds a small MCP
   server to your apps, after asking. Your AI can then say which server changed, what the change can
-  newly do and which command opens the review. It cannot approve anything. It gets the names of new
-  tools, but no other new text of a server, unless you add `--text`. `mcpstet guard agent off`
-  removes it.
+  newly do and which command opens the review. It can ask you to open the review in your browser.
+  A yes approves nothing. Claude Desktop is left out if you have Claude Code, because the question
+  would not show in its Code tab. For its chat, add `--app claude-desktop`. For `Needs you`, start
+  `mcpstet guard review` in a terminal and type the server's name when asked. Start a review in a
+  terminal for `Turn on` or `Update now` too.
+  Your AI gets the names of new tools, but no other new text of a server, unless you add
+  `--text`. `mcpstet guard agent off` removes it.
 
 *Stet* is the proofreader's mark for "let it stand". That is what approving does.
 
@@ -193,8 +197,9 @@ cover the runs, human review and missed targets.
   recognizes in results, lets them through the first time, and holds them back if they change or
   look dangerous. `mcpstet guard review <server> --seen` shows them.
 - **It does not stop other programs.** Any program that runs as you can change your approvals or
-  settings. An AI agent or an extension that controls your browser can press `Approve` in a review
-  that you opened. Use `--terminal` if you have one.
+  settings. A Claude Code hook can answer yes for you. An AI agent or an extension that controls
+  your browser can then press `Approve`. If you give your AI that access, leave the agent tools off
+  and use `mcpstet guard review --terminal`.
 
 ## How it compares
 

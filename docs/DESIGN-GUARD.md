@@ -203,7 +203,7 @@ For Claude Code it reads `~/.claude.json`, or the one in `CLAUDE_CONFIG_DIR` if 
 - An entry that already runs `mcpstet guard run` is never wrapped twice.
 - An entry without `args` has an empty list after `guard off`. Every other one is as it was.
 - A server whose `env` sets `HOME` or `USERPROFILE` is not protected, because the guard would look for its approvals in that folder.
-- `guard agent on` adds one entry, `mcpstet`, at the end of the user's own servers, and `guard agent off` takes it out again with every other byte as it was. The list of a project is never changed for this. An entry of that name that is not MCPstet's own is left alone. `guard on` and `guard off` leave MCPstet's own entry alone.
+- `guard agent on` adds one entry, `mcpstet`, at the end of the user's own servers, and `guard agent off` takes it out again with every other byte as it was. The list of a project is never changed for this. If Claude Code can have it, Claude Desktop is left out unless `--app` names it. An entry of that name that is not MCPstet's own is left alone. `guard on` and `guard off` leave MCPstet's own entry alone.
 - `${VAR}` references stay in the entry for the client to fill in. `guard on` fills them in from its own environment to start the server, and skips the server with a message if one is not set and has no default.
 
 **Id.** The config name in the form baselines allow, cut to 54 characters, then `-` and the first 8 hexadecimal digits of the SHA-256 of the settings file path, scope, project path and config name. Commands accept the plain name when it matches only one server.
@@ -313,15 +313,16 @@ Everything is in `<home>/.mcpstet/guard/<id>/`. Folders are created with mode 07
 | `guard update <server...>` | `--app`, `--config` | The start date, so that the version that waits starts next time, or the newest one if none is known |
 | `guard off [server...]` | `--app`, `--config`, `--all` | Client settings. Approvals are kept |
 | `guard review [server]` | `--seen`, with a server; `--terminal` | Approvals. The start date, with `Update now` |
+| `guard review --from-app` | Used alone by `mcpstet mcp` after a yes | Approvals of waiting changes below `Needs you`. Can take back AI decisions. No `Turn on` or package updates |
 | `guard status` | `--app`, `--config`, `--json` | Never |
 | `guard agent on` | `--app`, `--text` | Client settings: an entry called `mcpstet` |
 | `guard agent off` | `--app` | Client settings |
 | `guard check on [server...]` | `-- <command>` | The settings of the [AI check](v0.2/reviewer.md#how-it-runs), which lets nothing through |
 | `guard check off [server...]` | none | The same settings |
 | `guard run` | `--id`, `--shared <sha256>`, `--no-notify`, `--no-lookup`, `--` | Held changes, a start date that is missing or that a security fix moves, and what npm said. With the AI check on, also its opinions. Used by the client, not by people |
-| `mcp` | `--text`, `--new-list` | Never. [Tools for the user's agent](v0.2/reviewer.md#tools-for-the-users-agent-built). Used by the client, not by people |
+| `mcp` | `--text`, `--new-list` | No approvals. Can hold back if the check may decide. [Tools for the user's agent](v0.2/reviewer.md#tools-for-the-users-agent-built) |
 
-`guard on`, `guard review`, `guard agent on` and `guard check on` need an interactive terminal, and no option skips the question. The review itself opens [in the browser](v0.2/page.md#when-the-page-opens), or in the terminal with `--terminal`. `guard off` without a server or `--all` is an error.
+`guard on`, `guard review`, `guard agent on` and `guard check on` need an interactive terminal except for [a review from the app](v0.2/asking.md). That review uses only the browser. Reviews started in a terminal open [in the browser](v0.2/page.md#when-the-page-opens) or stay in the terminal with `--terminal`. `guard off` without a server or `--all` is an error.
 
 Exit codes keep their [current meanings](DESIGN.md#command-contract). `guard status` exits 1 when something waits or is frozen. `guard run` exits 3 when the server cannot start, and otherwise with the server's own code.
 
@@ -331,7 +332,7 @@ Exit codes keep their [current meanings](DESIGN.md#command-contract). `guard sta
 Only `internal/guard` and the browser launcher in `internal/page/browser.go` import `os/exec`.
 `internal/gate` imports neither `os` nor `internal/guard`. Network imports are confined to
 `internal/page/page.go` for local review and `internal/remote/remote.go` for the
-[direct audit](audit/one-step.md). `internal/agent` and all that it imports have no way to a file, a program or the network, and what `mcpstet mcp` calls in `cmd/mcpstet` can only read.
+[direct audit](audit/one-step.md). `internal/agent` and all that it imports have no way to a file, a program or the network. Its callbacks in `cmd/mcpstet` can read, hold back and start only this same program as `guard review --from-app`.
 
 ## Failure handling (built)
 
@@ -403,7 +404,7 @@ The server is untrusted, and so are its tool list, instructions and every messag
 | Duplicate keys, reused ids, batch arrays, junk on stdout, limits at and one past | As the tables above say |
 | `guard on`, then `guard off`, for a private entry | Settings file identical byte for byte, including unusual spacing |
 | `guard agent on`, then `guard agent off`, in each app | Settings file identical byte for byte |
-| Everything that `mcpstet mcp` can reach | Reads only. The test fails if it can approve, drop held changes or change settings |
+| Everything that `mcpstet mcp` can reach | Reads, can hold back and has one fixed start of the review. The test fails if it can approve, drop held changes or change settings |
 | `.mcp.json` server, then `guard on` | Only the guarded server starts, in the project, a subfolder and a worktree. `.mcp.json` is unchanged |
 | Then `guard off` | The shared server starts again |
 | Shared entry changes after `guard on` | `guard status` reports it |
@@ -526,7 +527,7 @@ Made together with build step 1.
 4. **Accept only reordering and removed tools without a review.** [Decision 59 of v0.2](v0.2/decisions.md), not built yet, adds one exception that the user can turn on: what an AI check has read. Rejected: accepting changes that pass a scan, because a reworded attack would pass. Approved by the user 2026-12-20.
 5. **Review before the first use.** Rejected: trusting the first list seen, which misses a server that is bad from the start. Assumed: it follows from the user's request to review the first snapshot.
 6. *(Replaced by [decision 36 of v0.2](v0.2/decisions.md).)* **Blocking stops the server process.** A server that shows signs of an attack should not keep running. Rejected: keeping it running with no tools. Assumed: the stricter reading of "block".
-7. **The proxy never writes approvals.** Only a review can, and a person starts it at a terminal. Since [decision 28](v0.2/decisions.md) of v0.2, its page in the browser can approve too. [Decision 48 of v0.2](v0.2/decisions.md), not built yet, lets a yes in the app open a review too. Rejected: automatic new snapshots, which are not needed. Assumed: it follows from decision 4.
+7. **The proxy never writes approvals.** Only a review can. It starts at a terminal or after a yes in the app. Its page can approve, but `Needs you` requires a review started at a terminal and the server's name typed ([decisions 28, 48 and 49](v0.2/decisions.md)). Rejected: automatic new snapshots, which are not needed. Assumed: it follows from decision 4.
 8. **Held instructions are replaced by the approved text.** Rejected: sending none, which could drop safety guidance the user relies on. Assumed: instructions were not part of the question.
 9. **Edit the client's settings in place, without a backup copy.** The file can hold secrets, and the change can be undone from the entry itself. Rejected: a backup folder. Assumed: small and reversible.
 10. *(Extended by [decisions 39 and 59 of v0.2](v0.2/decisions.md): an optional AI check, under the fixed rules.)* **Fixed rules only, no language model.** They work offline and cannot be talked round. Rejected: a model review in the first version. Assumed: the user accepted this order when it was proposed.

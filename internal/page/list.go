@@ -131,6 +131,14 @@ func (l *List) offer() {
 // Choose shows the list and waits for what the person picks. If ctx ends
 // first, the page can no longer pick, and Choose returns its error.
 func (p *Page) Choose(ctx context.Context, l List) (Choice, error) {
+	if p.entered != nil {
+		// Restrict both the serialized list and the picks the handler accepts.
+		l.Versions = nil
+		l.Off = slices.Clone(l.Off)
+		for i := range l.Off {
+			l.Off[i].Turn = ""
+		}
+	}
 	l.offer()
 	body, err := json.Marshal(l)
 	if err != nil {

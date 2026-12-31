@@ -28,10 +28,23 @@ func (a app) agentOn(c computer, in guardInput) (int, error) {
 	if a.noneFound(c) {
 		return code, nil
 	}
+	// The Code tab of Claude Desktop would use the entry of Claude Desktop, and
+	// then the question about a review never shows.
+	inCode := in.app == "" && slices.ContainsFunc(c.settings, func(s *clients.Settings) bool {
+		return s.App == clients.ClaudeCode && s.TakesAgent() && s.CheckAgent() == nil
+	})
 	var chosen []*clients.Settings
 	on := false
 	for _, s := range c.settings {
 		if !s.TakesAgent() {
+			continue
+		}
+		if inCode && s.App == clients.ClaudeDesktop {
+			if s.Agent != nil {
+				a.say("Claude Desktop has these tools too, so its Code tab cannot ask you to open a\nreview. To change that, run mcpstet guard agent off --app claude-desktop.\n\n")
+			} else {
+				a.say("Claude Desktop is left out, because its Code tab could then not ask you to open\na review. Its chat goes without these tools. To add them there all the same, run\nmcpstet guard agent on --app claude-desktop.\n\n")
+			}
 			continue
 		}
 		err := s.CheckAgent()
@@ -56,13 +69,13 @@ func (a app) agentOn(c computer, in guardInput) (int, error) {
 	for _, s := range chosen {
 		a.say("  %-16s %s\n", display.Line(s.Title), display.Line(s.File))
 	}
-	a.say("\nYour AI can then ask what is waiting or frozen and why, and tell you how to\nreview it. It cannot approve anything.\n")
+	a.say("\nYour AI can then ask what is waiting or frozen and why. It can ask you to\nopen the review in your browser. It cannot approve anything.\n")
 	if in.text {
 		a.say("\nWith --text it can also read new texts in full before you have approved them.\nThis is a risk: such a text can hold orders to your AI, and keeping those away\nfrom it is what the guard is for. MCPstet marks the texts as untrusted, but that\ndoes not stop an attack that is made for it.\n")
 	} else {
 		a.say("It gets names and fixed words, and no other new text of a server.\n")
 	}
-	a.say("\n")
+	a.say("\nA yes opens the page and approves nothing. In Claude Code a hook can say yes\nfor you. If you let your AI control your browser, do not turn this on. It could\napprove changes there. Changes marked Needs you still take a terminal.\n\n")
 	if err := a.goOn("stopped; nothing was written"); err != nil {
 		return 0, err
 	}

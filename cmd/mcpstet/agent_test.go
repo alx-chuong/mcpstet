@@ -212,11 +212,19 @@ func TestAgentInEachApp(t *testing.T) {
 	if d.read(files["claude-code"]) != before[files["claude-code"]] || d.read(files["cursor"]) == before[files["cursor"]] {
 		t.Error("--app cursor changed another app, or not Cursor")
 	}
-	got := d.expect(0, d.guard([]string{"y"}, "agent", "on"), "start Claude Code again", "quit Claude Desktop completely")
+	got := d.expect(0, d.guard([]string{"y"}, "agent", "on"), "start Claude Code again", "Claude Desktop is left out", "agent on --app claude-desktop")
 	if strings.Contains(got.stdout, "Cursor") || strings.Contains(got.stdout, "cursor") {
 		t.Errorf("Cursor has it already: %s", got.stdout)
 	}
-	d.expect(0, d.guard(nil, "agent", "on"), "on already")
+	if d.read(files["claude-desktop"]) != before[files["claude-desktop"]] {
+		t.Error("Claude Desktop was changed without being named")
+	}
+	d.expect(0, d.guard([]string{"y"}, "agent", "on", "--app", "claude-desktop"), "quit Claude Desktop completely")
+	own := d.read(files["claude-desktop"])
+	d.expect(0, d.guard(nil, "agent", "on"), "on already", "agent off --app claude-desktop")
+	if d.read(files["claude-desktop"]) != own {
+		t.Error("the entry of Claude Desktop was changed without being named")
+	}
 	for app, file := range files {
 		if d.read(file) == before[file] {
 			t.Errorf("%s was not changed", app)
@@ -230,6 +238,17 @@ func TestAgentInEachApp(t *testing.T) {
 		if got := d.read(file); got != want {
 			t.Errorf("%s came back as %q, want %q", file, got, want)
 		}
+	}
+}
+
+// Claude Desktop is left out only if Claude Code can have the tools.
+func TestAgentInDesktopAlone(t *testing.T) {
+	d := newDesk(t)
+	d.write(d.settings, `{"mcpServers": null}`)
+	file := d.desktop(`{"mcpServers": { }}`)
+	got := d.expect(3, d.guard([]string{"y"}, "agent", "on"), "quit Claude Desktop completely")
+	if strings.Contains(got.stdout, "left out") || !strings.Contains(d.read(file), `"mcpstet"`) {
+		t.Errorf("%s\n%s", got.stdout, d.read(file))
 	}
 }
 
@@ -328,9 +347,7 @@ func TestAgentProblems(t *testing.T) {
 	}
 }
 
-// What mcpstet mcp answers, an AI agent decides. So nothing that it can reach
-// may write: neither the package with the answers, nor the functions here that
-// read for it.
+// The agent may hold back and ask to open the review, never approve.
 func TestAgentCannotWrite(t *testing.T) {
 	const module = "github.com/alx-chuong/mcpstet/"
 	root := filepath.Join("..", "..")
@@ -406,6 +423,7 @@ func TestAgentCannotWrite(t *testing.T) {
 	pure := []string{"agent", "catalog", "display", "release", "risk", "errors", "fmt", "maps", "slices", "strings", "time"}
 	// Of every other package only these.
 	allowed := map[string][]string{
+		"context": {"Context"},
 		"guard":   {"Open", "Held", "Waiting", "Releases", "Follow", "Launch", "Opinions", "ReadCheck"},
 		"clients": {"Find", "Load", "Places", "ParseAgent", "Agent", "Apps", "App", "Settings", "Problem", "User", "Local", "Shared", "Server"},
 		"os":      {"Getwd", "Stat"},
@@ -476,12 +494,22 @@ func TestAgentCannotWrite(t *testing.T) {
 		}
 	}
 	var names []string
+	starts := 0
 	for i := 0; i < len(reached); i++ {
 		from := reached[i].Name.Name
 		names = append(names, from)
 		ast.Inspect(reached[i], func(n ast.Node) bool {
 			switch n := n.(type) {
 			case *ast.SelectorExpr:
+				if x, ok := n.X.(*ast.Ident); ok && x.Name == "guard" {
+					if from == "reviewWaiting" && n.Sel.Name == "IDs" {
+						break
+					}
+					if from == "startReview" && n.Sel.Name == "StartReview" {
+						starts++
+						break
+					}
+				}
 				if slices.Contains(refused, n.Sel.Name) {
 					t.Errorf("%s uses %s", from, n.Sel.Name)
 				}
@@ -498,7 +526,10 @@ func TestAgentCannotWrite(t *testing.T) {
 			return true
 		})
 	}
-	for _, name := range []string{"mcp", "Servers", "Changes", "look", "statusOf", "stateOf", "definitions", "opinionsOf"} {
+	if starts != 1 {
+		t.Errorf("found %d starts of the review, want one", starts)
+	}
+	for _, name := range []string{"mcp", "Servers", "Changes", "look", "statusOf", "stateOf", "definitions", "opinionsOf", "reviewWaiting", "startReview"} {
 		if !slices.Contains(names, name) {
 			t.Errorf("%s was not checked, only %v", name, names)
 		}

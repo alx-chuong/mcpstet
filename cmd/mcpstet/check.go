@@ -487,11 +487,19 @@ func buttons(d decision) (look, turn string) {
 	return look, turn
 }
 
+func (r *reviewing) hasCheckedRows() bool {
+	c := r.checkedNow()
+	return len(c.uses)+len(c.off) != 0
+}
+
 // checkedNow returns the rows about the AI check, also what was done with them
 // in this run.
 func (r *reviewing) checkedNow() checkedRows {
 	c := checkedRows{passed: map[string]decision{}, turned: map[string]offRow{}}
 	for _, id := range r.chosen {
+		if r.session != nil && r.session.Err() != nil {
+			break
+		}
 		label := r.labelOf(id)
 		ds, err := passedOf(id, label)
 		if err != nil && !r.failed[id] {
@@ -516,8 +524,12 @@ func (r *reviewing) checkedNow() checkedRows {
 				// It stays where it was turned off.
 				return
 			}
-			c.turned[row] = offRow{id, tool}
-			c.off = append(c.off, page.Checked{Row: page.NewRow(row, label, display.Sentence{Text: text, Names: names}, row, ""), Turn: "Turn on"})
+			item := page.Checked{Row: page.NewRow(row, label, display.Sentence{Text: text, Names: names}, row, "")}
+			if r.session == nil {
+				c.turned[row] = offRow{id, tool}
+				item.Turn = "Turn on"
+			}
+			c.off = append(c.off, item)
 		}
 		for _, name := range state.Off.Tools {
 			add(name, "%q", name)
@@ -539,6 +551,14 @@ func (r *reviewing) checkedNow() checkedRows {
 
 // turnOff turns off what a row about passed texts stands for.
 func (r *reviewing) turnOff(d decision) error {
+	if r.session != nil {
+		if r.session.Err() != nil || !d.passed {
+			return declined(errStopped)
+		}
+		if now, ok := r.again(d); !ok || now.version() != d.version() {
+			return failed(guard.ErrChanged)
+		}
+	}
 	store, err := guard.Open(d.id)
 	if err != nil {
 		return failed(err)
@@ -551,6 +571,9 @@ func (r *reviewing) turnOff(d decision) error {
 	}
 	if d.part.Instructions != nil {
 		r.turnedOff[versionRow(d.id, "off", "")] = true
+	}
+	if r.session != nil && r.session.Err() != nil {
+		return declined(errStopped)
 	}
 	if err := store.TurnOff(names, d.part.Instructions != nil); err != nil {
 		return failed(err)
@@ -574,6 +597,9 @@ func (r *reviewing) doneWith(d decision, text string) {
 
 // turnOn lets the AI check read something again.
 func (r *reviewing) turnOn(row page.Checked, what offRow) error {
+	if r.session != nil {
+		return declined(errors.New("start mcpstet guard review in a terminal to turn this back on"))
+	}
 	store, err := guard.Open(what.id)
 	if err != nil {
 		return failed(err)

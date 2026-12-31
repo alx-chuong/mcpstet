@@ -5,15 +5,17 @@ import (
 	"github.com/alx-chuong/mcpstet/internal/display"
 )
 
-// mcp is MCPstet's own MCP server, for the user's AI agent. It only reads, but
-// for holding back what the AI check let through: TestAgentCannotWrite checks
-// all that this file can reach.
+// mcp can read, hold back what the AI check let through and ask to open
+// the review. TestAgentCannotWrite checks all that this file can reach.
 func (a app) mcp(args []string) (int, error) {
 	in, err := mcpInput(args)
 	if err != nil {
 		return 0, invalid(err)
 	}
-	s := agent.Service{Facts: facts{}, Version: version(), Text: in.Text, Hold: deciding()}
+	s := agent.Service{
+		Facts: facts{}, Version: version(), Text: in.Text, Hold: deciding(),
+		Waiting: reviewWaiting, Screen: a.tab != nil && a.tab.start != nil, StartReview: startReview,
+	}
 	if err := s.Serve(a.stdin, a.stdout); err != nil {
 		return 0, failed(err)
 	}
