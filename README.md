@@ -19,7 +19,7 @@ texts tell your AI what to do. MCPstet shows you what they say. It has three par
 ## Install
 
 **The audit and the guard are not in a release yet.** v0.1.0 has only the [checks for CI](#checks-for-ci). Until v0.2.0,
-build with [Go 1.27](https://go.dev/dl/) or later, on Windows, macOS or Linux. For the audit alone, skip the last line:
+build with [Go 1.27](https://go.dev/dl/) or later, on Windows, macOS or Linux, or [download the preview](#download-the-preview). For the audit alone, skip the last line:
 
 ```sh
 git clone https://github.com/alx-chuong/mcpstet.git
@@ -164,6 +164,20 @@ Inline `env NAME=value` assignments also suppress this background lookup.
 Without server names, `guard on --no-lookup` and `guard on --no-notify` offer to update
 already protected servers without restarting them or changing approvals. Restart the app
 for the settings to take effect. Both choices survive repairs until `guard off`.
+
+### Download the preview
+
+You can try the audit and the guard without Go, as the preview
+[v0.2.0-rc.1](https://github.com/alx-chuong/mcpstet/releases/tag/v0.2.0-rc.1). Download the archive
+for your system with `checksums.txt`. [Compare the checksum](#install-a-release), then check who
+built it with the [GitHub CLI](https://cli.github.com/):
+
+```sh
+gh attestation verify <archive> --repo alx-chuong/mcpstet
+```
+
+Unpack it into a folder that you keep, because the guard's settings point to it. Add that folder to
+your `PATH`, or start `mcpstet` with its full path. Then run `mcpstet guard on`.
 
 ## How well it works
 

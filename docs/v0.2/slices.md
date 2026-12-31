@@ -318,7 +318,7 @@ The 5 working days of real use that 5c asks for can start as soon as 8c is Done,
 
 ### 9a. Real use, and a preview build
 
-- **Builds:** no program code at first. The maintainer protects their own servers and keeps the log in `release.md`. What that finds is fixed. After 8c, a preview build `v0.2.0-alpha.1` goes out with the usual release steps. The release workflow already marks such a tag as a prerelease and checks its version fields. The README names it under Install, as a preview.
+- **Builds:** no program code at first. The maintainer protects their own servers and keeps the log in `release.md`. What that finds is fixed. After 8c, a preview build `v0.2.0-alpha.1` goes out (replaced by `v0.2.0-rc.1`, [change 51](changes.md)) with the usual release steps. The release workflow already marks such a tag as a prerelease and checks its version fields. The README names it under Install, as a preview.
 - **Read:** `launch.md`: Release gates; Installing. `release.md`: Real use; First use by someone else. `CONTRIBUTING.md`: Releasing.
 - **Decisions:** 26, 43, 44.
 - **Needs a person:** `mcpstet guard on`, in a terminal that they opened. Each day's line in the log. A yes to the tag.

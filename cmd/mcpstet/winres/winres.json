@@ -14,20 +14,20 @@
     "#1": {
       "0000": {
         "fixed": {
-          "file_version": "0.1.0.0",
-          "product_version": "0.1.0.0"
+          "file_version": "0.2.0.0",
+          "product_version": "0.2.0.0"
         },
         "info": {
           "0409": {
             "Comments": "Shows what changed in an MCP server's tool list and instructions since you last approved them. https://github.com/alx-chuong/mcpstet",
             "CompanyName": "alx-chuong",
             "FileDescription": "MCPstet",
-            "FileVersion": "0.1.0",
+            "FileVersion": "0.2.0-rc.1",
             "InternalName": "mcpstet",
             "LegalCopyright": "Copyright 2026 alx-chuong. Apache License 2.0.",
             "OriginalFilename": "mcpstet.exe",
             "ProductName": "MCPstet",
-            "ProductVersion": "0.1.0"
+            "ProductVersion": "0.2.0-rc.1"
           }
         }
       }

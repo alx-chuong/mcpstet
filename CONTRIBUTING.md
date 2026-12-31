@@ -138,6 +138,10 @@ is advisory. `go test ./internal/guard -run '^TestNoBuildLetsTheCheckDecide$'` c
    Wait until they pass. GitHub can take a while to find a free machine.
 5. Tag the merge commit: `git tag v0.2.0 && git push origin v0.2.0`.
 
+For a candidate such as `0.2.0-rc.1`, do steps 2, 4 and 5 only, with `0.2.0.0` under `fixed` and
+`0.2.0-rc.1` under `info`, and name it in the README as a preview. The workflow marks it as a
+prerelease.
+
 The release workflow runs the macOS checks again and stops if they fail. It then checks
 that the binary and the Windows version resource carry the tag's version, builds the
 archives into a draft release, attests them and then publishes the release.
