@@ -18,13 +18,12 @@ texts tell your AI what to do. MCPstet shows you what they say. It has three par
 
 ## Install
 
-Install [v0.2.0](#install-a-release) or build with [Go 1.27](https://go.dev/dl/) or later.
-Public Homebrew and winget packages are not yet available. For the audit alone, skip the last line.
+- **Homebrew on macOS or Linux** — Run `brew install alx-chuong/tap/mcpstet`.
+- **Windows or any system without Homebrew** — Install [v0.2.0](#install-a-release) or build with [Go 1.27](https://go.dev/dl/) or later.
+
+After installation, try the demo. For the audit alone, skip the last line.
 
 ```sh
-git clone --branch v0.2.0 https://github.com/alx-chuong/mcpstet.git
-cd mcpstet
-go install ./cmd/mcpstet
 mcpstet demo         # see it work; changes nothing
 mcpstet guard on     # protect the servers on this computer
 ```
