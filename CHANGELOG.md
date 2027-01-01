@@ -8,6 +8,8 @@ command line or the report format; the baseline format changes only with a new
 
 ## [Unreleased]
 
+## [0.2.0] - 2027-01-01
+
 ### Added
 
 - The offline evaluation prepares a ten-minute review and shows changed wording and warning context. The maintainer completed all nine cases in the [reported sample](docs/EVALUATION.md#read-by-a-person). The AI check remains advisory.
@@ -120,5 +122,6 @@ First release.
 - Release archives for Linux, macOS and Windows on amd64 and arm64, with checksums and
   build provenance. Windows executables carry version information and a manifest.
 
-[Unreleased]: https://github.com/alx-chuong/mcpstet/compare/v0.1.0...HEAD
+[Unreleased]: https://github.com/alx-chuong/mcpstet/compare/v0.2.0...HEAD
+[0.2.0]: https://github.com/alx-chuong/mcpstet/releases/tag/v0.2.0
 [0.1.0]: https://github.com/alx-chuong/mcpstet/releases/tag/v0.1.0

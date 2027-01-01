@@ -22,12 +22,12 @@
             "Comments": "Shows what changed in an MCP server's tool list and instructions since you last approved them. https://github.com/alx-chuong/mcpstet",
             "CompanyName": "alx-chuong",
             "FileDescription": "MCPstet",
-            "FileVersion": "0.2.0-rc.1",
+            "FileVersion": "0.2.0",
             "InternalName": "mcpstet",
             "LegalCopyright": "Copyright 2026 alx-chuong. Apache License 2.0.",
             "OriginalFilename": "mcpstet.exe",
             "ProductName": "MCPstet",
-            "ProductVersion": "0.2.0-rc.1"
+            "ProductVersion": "0.2.0"
           }
         }
       }

@@ -28,7 +28,7 @@ Out of scope: everything under [Not in v0.2](README.md#not-in-v02), and the opti
 | 4c | Reading by hand and publishing the results | 4b | | 2a, 2b, 3a, 3b, 5a, 6a | stopped by [decision 42](decisions.md), 8f takes over |
 | 5a | Homebrew, winget and a path that survives updates | 2b | | 3a, 4a, 4b, 4c, 6a, 6b | Done (2cc7eb0) |
 | 5b | The new README | 2b, 3a, 4c, 5a | | 3b, 6a, 6b | Done (d01570e) |
-| 5c | Release gates and v0.2.0 | 3b, 5b, 8h | | 6a, 6b | prepared, needs a person: [release.md](release.md) |
+| 5c | Release gates and v0.2.0 | 3b, 5b, 8h | | 6a, 6b | [Publication approved with waivers](release.md). Verify stable artifacts after publication |
 | 6a | Browser panel, in the site's repository | 3b | | 2a, 2b, 4a, 4b, 4c, 5a, 5b, 5c | built and tested, has to follow 8h, goes live with 6b |
 | 6b | Project page, in the site's repository | 8h, 6a | | 2a, 2b, 5a, 5b, 5c | drafted, needs approval |
 | 7a | Changes as cards, and a trial with 10 of them | 4c | | 6a, 6b | done. The user went through the 10 changes on 2026-12-22 and said to go on. No answers for single changes were saved |
@@ -42,12 +42,12 @@ Out of scope: everything under [Not in v0.2](README.md#not-in-v02), and the opti
 | 8d | The AI check gives an opinion | 8g, 9e, 9f | | 9g | Done (3e3655d) |
 | 8e | The AI check decides, built but not offered | 8d, 9g | | | Done (8c28f8f), without the mark for tools that delete: not tried |
 | 8f | Measuring the summary and the reviewer | 8e | | | Offline replay and [all nine human judgments](../EVALUATION.md#read-by-a-person) recorded. Adaptive tests deferred. Advisory only. |
-| 8g | Tools for the user's agent, facts only | 8c | | 9a, 9c | Done (7202d6d). Needs a person for one try in Claude Code |
+| 8g | Tools for the user's agent, facts only | 8c | | 9a, 9c | Done (7202d6d). Claude Code manual trial waived for v0.2.0 |
 | 8h | Texts, demo and release checks | 8f, 8g | | | Local docs, demo, checklist and site handoff verified. AI check stays advisory under 8f's current result. |
-| 9a | Real use, and a preview build | none | | 8g, 9c | to do, needs a person |
+| 9a | Real use, and a preview build | none | | 8g, 9c | Preview published and Windows amd64 attestation verified. [Real use](release.md#real-use) waived |
 | 9b | The server's version in the summary | 8c | | | Done (ee16be4) |
 | 9c | Asking inside the app: experiment and design | 8c | | 8g, 9a | Done (d3d25fe). The chat of Claude Desktop and Cursor were not tried |
-| 9d | Asking inside the app: build | 9c, 8g | | | Built. [Trials in the apps](asking.md#tests) pending |
+| 9d | Asking inside the app: build | 9c, 8g | | | Built. [Trials in the apps](asking.md#tests) waived for v0.2.0 |
 | 9e | New releases wait | 9b | | 9a, 9d | Done (67907e7) |
 | 9f | What a calm review shows | 8c, 9b | | 9a, 9e | Done (920fde7, 07e71a1) |
 | 9g | Security fixes, and what waits | 9e | | 8d, 9a, 9d | Done (4f38a55) |
@@ -56,7 +56,7 @@ Tier is filled by a difficulty rating, or left blank. Status is `to do`, `blocke
 
 3b and 5a both edit `.goreleaser.yaml` and the release workflow, so they do not run at the same time. Either can go first.
 
-The 5 working days of real use that 5c asks for can start as soon as 8c is Done, because they have to show how the list works. The use in 9a comes before them and does not count for that gate.
+For v0.2.0 the maintainer waived real use in 9a and 5c, all remaining manual trials and independent first use. The [release record](release.md) separates these waivers from measured results.
 
 **The order of what is left** ([decision 44](decisions.md), [decision 45](decisions.md)): 9a starts now. Then 8c, 9b, 8g, 9c, 9f, 9e, 9g, 8d, 9d, 8e, 8f, 8h and 5c ([change 36](changes.md) put 9e before 9d, and [change 40](changes.md) 8d). All of it is in v0.2.0.
 
@@ -169,7 +169,7 @@ The 5 working days of real use that 5c asks for can start as soon as 8c is Done,
 - **Builds:** `README.md` in the nine designed parts; the picture of the overview with a blocked change, made from real output, and the test that fails when that output changes; the comparison with other tools, with its date.
 - **Read:** `launch.md`: README; Installing; Tests. `evaluation.md`: Publishing; Test with people. `demo.md`: The story. `apps.md`: Tests. `docs/EVALUATION.md`. `README.md`.
 - **Decisions:** 1, 18, 24.
-- **Done when:** parts 1 to 3 end by line 60. The test compares the picture and the examples with the program's output. All four numbers are in `docs/EVALUATION.md`, and one is a miss. Install ways not yet used on a clean computer are left out, and apps not checked by hand say `not tested yet`. It still says that the guard is not released. Links work. That the comparison is fair, with a source for each claim and the cases where another tool fits better, is held by review only.
+- **Done when:** parts 1 to 3 end by line 60. The test compares the picture and the examples with the program's output. All four numbers are in `docs/EVALUATION.md`, and one is a miss. Install ways not yet used on a clean computer are left out, and apps not checked by hand say `not tested yet`. During 5b the README identified the guard as unreleased. Links work. That the comparison is fair, with a source for each claim and the cases where another tool fits better, is held by review only.
 - **Open inside this slice:** the link to the browser demo needs a published page (6b). Recommended: leave the link out until then; 5c adds it.
 - **Not in this slice:** the version in the install commands, and the results of the checks by hand (5c).
 
@@ -178,9 +178,9 @@ The 5 working days of real use that 5c asks for can start as soon as 8c is Done,
 - **Builds:** proof for each release gate, the README lines that depend on it, the release notes with the results, and the release.
 - **Read:** `launch.md`: Release gates; Installing; Failure handling. `apps.md`: Tests; Failure handling. `CONTRIBUTING.md`: Releasing. `docs/EVALUATION.md`. `README.md`.
 - **Decisions:** 22, 26.
-- **Needs a person:** 5 working days of real use with 2 servers, one of them in Claude Desktop or Cursor; the checks by hand on Windows and on macOS, in Claude Desktop and Cursor; one person who did not build it; a yes for each tag, release and package entry. An agent prepares the checklists and the form of the log, and fixes what they find.
-- **Done when:** each row of the Release gates table has its proof, or the exact text the table allows instead. `ability`, `risk`, `gate` and the overview are unchanged since the commit that `docs/EVALUATION.md` names, or the evaluation was run again. v0.2.0 is published, its attestation verifies, and each install way in the README gave that version on a clean computer.
-- **Open inside this slice:** two gates need a build that can be installed before the release exists. Recommended: a release candidate, `v0.2.0-rc.1`, which the release workflow already marks as a prerelease. Homebrew can point to it from the tap, winget can install from the local file, and the outside person uses it.
+- **Approval:** the maintainer approved v0.2.0 with the [documented waivers](release.md#gates). Public package entries need separate approval.
+- **Done when:** each gate has evidence or an explicit waiver in the release record. `ability`, `risk`, `gate` and the overview are unchanged since the commit that `docs/EVALUATION.md` names, or the evaluation was run again. v0.2.0 is published, its attestation verifies, and each install way in the README gave that version on a clean computer.
+- **Build for the checks:** use the published prerelease `v0.2.0-rc.1` for install and first-use checks.
 - **Not in this slice:** publishing the project page (6b).
 
 ### 6a. Browser panel, in the site's repository
@@ -318,12 +318,12 @@ The 5 working days of real use that 5c asks for can start as soon as 8c is Done,
 
 ### 9a. Real use, and a preview build
 
-- **Builds:** no program code at first. The maintainer protects their own servers and keeps the log in `release.md`. What that finds is fixed. After 8c, a preview build `v0.2.0-alpha.1` goes out (replaced by `v0.2.0-rc.1`, [change 51](changes.md)) with the usual release steps. The release workflow already marks such a tag as a prerelease and checks its version fields. The README names it under Install, as a preview.
+- **Builds:** the preview `v0.2.0-rc.1` replaced the planned `v0.2.0-alpha.1` ([change 51](changes.md)). The README named the prerelease during preview testing.
 - **Read:** `launch.md`: Release gates; Installing. `release.md`: Real use; First use by someone else. `CONTRIBUTING.md`: Releasing.
 - **Decisions:** 26, 43, 44.
-- **Needs a person:** `mcpstet guard on`, in a terminal that they opened. Each day's line in the log. A yes to the tag.
-- **Done when:** at least 2 real servers are protected and the log has its first lines. The preview is on the releases page as a prerelease, and its attestation verifies. The README still says that the guard is not released.
-- **Not in this slice:** Homebrew and winget, and the 5 days of the gate (5c).
+- **Waived for v0.2.0:** the maintainer’s two-server trial and log.
+- **Result:** the preview was published as a prerelease and its Windows amd64 attestation verified.
+- **Not in this slice:** Homebrew, winget and the remaining release checks (5c).
 
 ### 9b. The server's version in the summary
 
@@ -414,7 +414,7 @@ What is known, read on 2026-12-23 and not tried:
 | launch: The first minute | 3a |
 | launch: README | 5b; lines that need a gate 5c |
 | launch: Project page | 6b |
-| launch: Release gates | 5c; the evaluation gate 4b and 4c; use before the gate's days, and the preview build 9a |
+| launch: Release gates | 5c, evaluation gate 4b and 4c, preview build 9a |
 | launch: Failure handling | 5a |
 | launch: Tests | path 5a; `mcpstet` alone 3a; picture 5b |
 | page: What the page shows; Why it matters | 7a |
