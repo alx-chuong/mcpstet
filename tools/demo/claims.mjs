@@ -45,10 +45,10 @@ export default ({ json }) => {
     ["That's what it changes in your settings for each server, and another command takes it out again", runs.restored === true && (runs.settings.after.match(/"guard", "run"/g) ?? []).length === 2],
     ["the status command shows what's waiting", /4 changes waiting/.test(runs.runs.status.text)],
     ["If a tool gets frozen, you can also get a notification", design.includes("Send one when something is frozen") && readme.includes("sends a desktop notification, at most one a week for each server")],
-    ["it never contacts the server", readme.includes("they never start or contact a server")],
+    ["it never contacts the server", readme.includes("These commands never start or contact a server.")],
     ["the check fails and names them", check("changed", "verify").code === 1 && chrome.gets.held.every(name => check("changed", "verify").text.includes(`"${name}"`))],
     ["If they haven't, it passes", check("same", "verify").code === 0],
-    ["This part is already released", readme.includes("v0.1.0 has only the [checks for CI]")],
+    ["This workflow uses version zero point two point zero", e.stable && data.workflow.includes("uses: alx-chuong/mcpstet@v0.2.0")],
     // The rules can reach neither the network nor another program.
     ["No AI judges them", e.code.includes("against fixed patterns") && !/"net|"os\/exec"|"os"/.test(e.code)],
     ["they only find words they know, and only in English", answer("another language").reviews[0].label === "Nothing unusual found"],
@@ -57,7 +57,7 @@ export default ({ json }) => {
     ["An earlier version of the review was tested in the terminal, on seventeen thousand, seven hundred and sixty recorded changes. Most of them came from remote servers, and the review left nothing out", n.changes === "17,760" && n.remote === "16,114" && n.leftOut.every(x => x === "0") && evaluation.includes("with commit [d3a2f7c]") && e.text("docs/v0.2/changes.md").includes("In the terminal the summary is a screen of its own before the overview.")],
     ["An AI also wrote sixty attacks, and every one of them was held back", n.attacks === 60 && n.held === 60 && evaluation.includes("Claude, a language model, wrote [all of them]")],
     ["Only thirteen were also frozen as dangerous", n.alsoFrozen === 13],
-    ["The part that protects your own computer isn't released yet, but you can build it today with the line", readme.includes("**The audit and the guard are not in a release yet.**") && data.get.command.startsWith("go install ")],
+    ["To install the guard with Go, run the command", e.stable && data.get.command === "go install github.com/alx-chuong/mcpstet/cmd/mcpstet@v0.2.0"],
   ];
   const left = unproven(script, claims).replace(/[\s.,]+/g, " ").trim();
   if (left) throw new Error("claims.mjs has no proof for: " + left);

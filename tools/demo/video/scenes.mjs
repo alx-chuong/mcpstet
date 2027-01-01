@@ -72,12 +72,12 @@ export const scenes = {
   V06: async s => {
     await s.start(0.3, () => s.click(step("In CI")));
     await s.at("the server's tool list", 0, () => s.mark("#ci-workflow", "export: chrome-devtools.json"));
-    await s.at("a short workflow", 0, () => s.mark("#ci-workflow", "alx-chuong/mcpstet@v0.1.0"));
+    await s.at("a short workflow", 0, () => s.mark("#ci-workflow", "alx-chuong/mcpstet@v0.2.0"));
     await s.at("the check fails", 0, () => s.mark("#ci-term .badge.exit"));
     for (const [i, name] of ["get_css_styles", "list_console_messages", "resize_page", "take_screenshot"].entries()) await s.at("the check fails", 0.4 + i / 10, () => s.mark(".entry:last-child", `"${name}"`));
     await s.at("If they haven't", 1.2, () => s.click(chip("ci-asks", 2)));
-    await s.at("This part is", -0.5, () => s.mark("#ci-term .badge.exit"));
-    await s.at("This part is", 0, () => s.mark("#about", "Released, in version 0.1.0."));
+    await s.at("This workflow uses", -0.5, () => s.mark("#ci-term .badge.exit"));
+    await s.at("This workflow uses", 0, () => s.mark("#about", "This workflow uses MCPstet v0.2.0."));
   },
   V07: async s => {
     await s.start(0.3, () => s.click(step("How it works")));
@@ -98,6 +98,6 @@ export const scenes = {
     await s.at("left nothing out", 0, () => s.mark("#limits", "The review in the terminal left nothing out."));
     await s.at("every one of them", 0, () => s.mark("#limits", "All 60 were held back."));
     await s.at("Only thirteen", 0, () => s.mark("#limits", "Only 13 were also frozen"));
-    await s.at("The part that protects", 0, () => s.title("end"));
+    await s.at("To install the guard", 0, () => s.title("end"));
   },
 };

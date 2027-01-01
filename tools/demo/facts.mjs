@@ -26,8 +26,13 @@ export function evidence() {
   const all = table("All changes"), latest = table("The latest change of each server"), percent = cell => cell.match(/[\d.]+%/)[0];
   const attacks = evaluation.split("## Planted attacks")[1].split("\n").filter(l => /^\| .* \| 10 \| 10 \|/.test(l)).map(l => l.split("|").slice(2, -1).map(Number)), sum = n => attacks.reduce((a, row) => a + row[n], 0);
   const code = fs.readdirSync(path.join(repo, "internal/risk")).filter(f => f.endsWith(".go") && !f.endsWith("_test.go")).map(f => text("internal/risk/" + f)).join("\n");
+  const changelog = text("CHANGELOG.md");
+  const stable = changelog.split(/## \[0\.2\.0\] - \d{4}-\d{2}-\d{2}\n/)[1]?.split("\n## ")[0].includes("`mcpstet guard` for the local servers")
+    && readme.includes("Install [v0.2.0](#install-a-release) or build with [Go 1.27](https://go.dev/dl/) or later.")
+    && readme.includes("git clone --branch v0.2.0 https://github.com/alx-chuong/mcpstet.git\ncd mcpstet\ngo install ./cmd/mcpstet\n")
+    && readme.includes("uses: alx-chuong/mcpstet@v0.2.0\n");
   return {
-    runs, readme, evaluation, code, text, design: text("docs/DESIGN-GUARD.md"), changelog: text("CHANGELOG.md"), origin: text("tools/demo/data/svelte/README.md"),
+    runs, readme, evaluation, code, text, stable, design: text("docs/DESIGN-GUARD.md"), changelog, origin: text("tools/demo/data/svelte/README.md"),
     answer: name => runs.answers.find(a => a.name === name), check: (state, command) => runs.commands.find(c => c.state === state && c.command[1] === command),
     list: file => JSON.parse(text(file)).result.tools,
     numbers: {
@@ -76,9 +81,9 @@ export function facts(e, data) {
     // In CI
     ["Your team can check it in every pull request", true],
     ["Save the server's tool list in your repository.", true],
-    ["The check never contacts the server.", readme.includes("they never start or contact a server")],
+    ["The check never contacts the server.", readme.includes("These commands never start or contact a server.")],
     ["When the saved list changes, it fails until somebody approves the change.", e.check("changed", "verify").code === 1 && e.check("same", "verify").code === 0],
-    ["Released, in version 0.1.0.", readme.includes("v0.1.0 has only the [checks for CI]")],
+    ["This workflow uses MCPstet v0.2.0.", e.stable && data.workflow.includes("uses: alx-chuong/mcpstet@v0.2.0")],
     // How it works
     ["It sits between the app and the server", between],
     ["Follow the attack from the first step through each stage.", true],
@@ -147,13 +152,12 @@ export function facts(e, data) {
     ["Two missed goals", n.missed],
     ["In the terminal, the first screen should name every changed item for 95% of local packages, and have every new text in full for 70%.", /Every item named on the first screen \| 95%/.test(evaluation) && /Every item and text on the first screen \| 70%/.test(evaluation)],
     ["It did for 91.40% and 37.95%.", n.named === "91.40%" && n.whole === "37.95%"],
-    ["Apps tried by hand", true],
-    ["Claude Code on Windows, with scripted sessions.", /\| Claude Code \| .* \| On Windows, with scripted sessions: a change was held, reviewed and approved \|/.test(readme)],
+    ["App checks", true],
+    ["Claude Code on Windows, with scripted sessions.", /\| Claude Code \| .* \| Windows scripted sessions held, reviewed and approved a change\. Full checks by hand on Windows and macOS: not tested yet \|/.test(readme)],
     ["In Claude Desktop, servers start through the guard, but holding a change wasn't tried.", /\| Claude Desktop \| .* On Windows, servers start through the guard\. Holding a change: not tested yet/.test(readme)],
     ["Cursor wasn't tried yet.", /\| Cursor \| .* \| Not tested yet \|/.test(readme)],
-    ["Not released yet", readme.includes("**The audit and the guard are not in a release yet.**") && e.changelog.split("## [0.1.0]")[0].includes("`mcpstet guard` for the local servers")],
-    ["The guard has to be built with Go 1.27.", readme.includes("Until v0.2.0,\nbuild with [Go 1.27]")],
-    ["The check for pull requests is in version 0.1.0.", readme.includes("v0.1.0 has only the [checks for CI]")],
+    ["Version 0.2.0", e.stable],
+    ["The guard and the pull request check are both included.", e.stable && data.workflow.includes("uses: alx-chuong/mcpstet@v0.2.0")],
     // The recorded runs and the live answers
     ["The servers were stand-ins, and a script approved.", true], // record.mjs does so.
     ["A page can't start servers or change settings.", true],
@@ -184,8 +188,8 @@ export function facts(e, data) {
     ...["MCPstet", "The attack", "Real updates", "Set it up", "Your server", "In CI", "How it works", "Limits", "Next:", "Back to the start", "You approved this tool", "The server now says, in resize_page", "The server now says, in svelte-autofixer", "The server now says", "Same aim, softer words", "A harmless change", "Send the update",
       "What your AI gets", "What it changes", "After an update", "Run", "Recorded", "The list you approved", "The list it sends now", "Open a file", "Compare the lists", "A pull request with a new list", "One with the same list", "What exactly changed?", "Live", "Answered in this page.", "The app asks", "Compared", "Looked at", "Your AI gets", "You decide", "Sources and licenses", "Press Run to replay a real run of this command."].map(label => [label, true]),
     // The foot of the page
-    ["Not released yet: this builds it, with Go 1.27.", e.text("go.mod").includes("module github.com/alx-chuong/mcpstet\n\ngo 1.27")],
-    ["go install github.com/alx-chuong/mcpstet/cmd/mcpstet@main", e.text("go.mod").startsWith("module github.com/alx-chuong/mcpstet\n") && fs.existsSync(path.join(repo, "cmd/mcpstet/main.go"))],
+    ["Install MCPstet v0.2.0 with Go 1.27 or later.", e.stable && e.text("go.mod").includes("module github.com/alx-chuong/mcpstet\n\ngo 1.27")],
+    ["go install github.com/alx-chuong/mcpstet/cmd/mcpstet@v0.2.0", e.stable && data.get.command === "go install github.com/alx-chuong/mcpstet/cmd/mcpstet@v0.2.0" && e.text("go.mod").startsWith("module github.com/alx-chuong/mcpstet\n") && fs.existsSync(path.join(repo, "cmd/mcpstet/main.go"))],
     ["github.com/alx-chuong/mcpstet", readme.includes("https://github.com/alx-chuong/mcpstet.git")],
     ["Works offline, sends nothing.", true], // The page's policy blocks the network, and check.mjs watches for requests.
   ];

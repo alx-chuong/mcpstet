@@ -137,7 +137,7 @@ Demo.load("data").then(async data => {
       ["updates", "Real updates", "Real servers change their words too", "Two recorded updates of public servers. Read the review, then approve it or not, and see what your AI gets.", once(() => choose(real[0]))],
       ["setup", "Set it up", "One command sets it up", "It finds the local servers of Claude Code, Claude Desktop and Cursor, and shows you their tools once. Limits says what it leaves out.", () => {}],
       ["yours", "Your server", "Try it with your own server", "Paste two saved tool lists, or open two files. No list yet? The scripts in MCPstet's repository save one, as docs/EXPORT.md explains.", once(compare)],
-      ["ci", "In CI", "Your team can check it in every pull request", "Save the server's tool list in your repository. The check never contacts the server. When the saved list changes, it fails until somebody approves the change. Released, in version 0.1.0.", () => { terminal.show($("ci-term")); firstAsk(); }],
+      ["ci", "In CI", "Your team can check it in every pull request", "Save the server's tool list in your repository. The check never contacts the server. When the saved list changes, it fails until somebody approves the change. This workflow uses MCPstet v0.2.0.", () => { terminal.show($("ci-term")); firstAsk(); }],
       ["how", "How it works", "It sits between the app and the server", "Follow the attack from the first step through each stage.", () => {}],
       ["limits", "Limits", "What it doesn't do", "Worth knowing before you rely on it.", () => {}],
     ],
