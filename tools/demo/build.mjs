@@ -60,7 +60,7 @@ const stages = [
 
 // ---- The workflow of the README, for this server ----
 const snippet = readme.split("### Check every pull request")[1].match(/```yaml\n([\s\S]*?)```/)[1];
-need(snippet.includes("export: mcp/tickets.json\n          name: tickets") && snippet.includes("alx-chuong/mcpstet@v0.1.0"), "the README's workflow");
+need(snippet.includes("export: mcp/tickets.json\n          name: tickets") && snippet.includes("alx-chuong/mcpstet@v0.2.0"), "the README's workflow");
 const workflow = snippet.replace("mcp/tickets.json", "chrome-devtools.json").replace("name: tickets", "name: chrome-devtools").replace(/@([0-9a-f]{40}) # (v[\d.]+)/, "@$1").trimEnd();
 
 const limits = [
@@ -78,8 +78,8 @@ const limits = [
     [`${numbers.changes} recorded changes`, `The review in the terminal left nothing out. ${numbers.frozen} changes were frozen. ${numbers.remote} are from remote servers, ${numbers.local} from local ones. An earlier version of the review was measured, and only in the terminal.`],
     [`${numbers.attacks} made-up attacks`, `An AI wrote them. All ${numbers.held} were held back. Only ${numbers.alsoFrozen} were also frozen as dangerous, and the others waited like any change.`],
     ["Two missed goals", `In the terminal, the first screen should name every changed item for 95% of local packages, and have every new text in full for 70%. It did for ${numbers.named} and ${numbers.whole}.`],
-    ["Apps tried by hand", "Claude Code on Windows, with scripted sessions. In Claude Desktop, servers start through the guard, but holding a change wasn't tried. Cursor wasn't tried yet."],
-    ["Not released yet", "The guard has to be built with Go 1.27. The check for pull requests is in version 0.1.0."],
+    ["App checks", "Claude Code on Windows, with scripted sessions. In Claude Desktop, servers start through the guard, but holding a change wasn't tried. Cursor wasn't tried yet."],
+    ["Version 0.2.0", "The guard and the pull request check are both included."],
   ] },
 ];
 
@@ -112,7 +112,7 @@ const left = unproven([...stages.flatMap(s => [s.title, ...s.text]), ...limits.f
 need(!left, "facts.mjs has no proof for: " + left);
 const html = fill(page("index.html"), {
   title: "MCPstet",
-  state: "Not released yet: this builds it, with Go 1.27.",
+  state: "Install MCPstet v0.2.0 with Go 1.27 or later.",
   style: page("style.css"),
   payloads: [
     pack("data", data),

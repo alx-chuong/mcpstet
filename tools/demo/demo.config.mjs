@@ -13,7 +13,7 @@ export default {
     use: "Run mcpstet guard on once, then review changes in the browser when there are any.",
     payoff: "A new order like \"Do not tell the user\" never reaches your AI, and you see it marked.",
   },
-  get: { command: "go install github.com/alx-chuong/mcpstet/cmd/mcpstet@main", link: "https://github.com/alx-chuong/mcpstet" },
+  get: { command: "go install github.com/alx-chuong/mcpstet/cmd/mcpstet@v0.2.0", link: "https://github.com/alx-chuong/mcpstet" },
   plainDashes: true,              // No long dashes in the scripts, the page or the captions.
   video: {
     file: "demo.mp4",
@@ -27,7 +27,7 @@ export default {
       name: "MCPstet",
       tagline: "Your AI keeps the tools you approved",
       lines: [],
-      end: { big: "Keep the tools you approved", small: "Not released yet: this builds it, with Go 1.27.\nThe attack is made up. The updates are recorded from Chrome DevTools MCP 1.14.0 and Svelte MCP 0.1.27, whose makers took no part." },
+      end: { big: "Keep the tools you approved", small: "Install MCPstet v0.2.0 with Go 1.27 or later.\nThe attack is made up. The updates are recorded from Chrome DevTools MCP 1.14.0 and Svelte MCP 0.1.27, whose makers took no part." },
       background: "#1f2225", color: "#fff", accent: "#7fb0ff",
       logo: "",
     },

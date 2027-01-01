@@ -38,7 +38,7 @@ When something changes later, the status command shows what's waiting. If a tool
 
 ## V06: In every pull request
 
-A team can check the same thing in a pull request. You save the server's tool list as a file in your repository, and approve it once. When somebody saves a newer list, a short workflow compares it with the approved one, and it never contacts the server. If the tools have changed, the check fails and names them. If they haven't, it passes. This part is already released.
+A team can check the same thing in a pull request. You save the server's tool list as a file in your repository, and approve it once. When somebody saves a newer list, a short workflow compares it with the approved one, and it never contacts the server. If the tools have changed, the check fails and names them. If they haven't, it passes. This workflow uses version zero point two point zero.
 
 ## V07: What happens in between
 
@@ -52,4 +52,4 @@ MCPstet compares what a server says, and not what its code does. A server can tu
 
 An earlier version of the review was tested in the terminal, on seventeen thousand, seven hundred and sixty recorded changes. Most of them came from remote servers, and the review left nothing out. An AI also wrote sixty attacks, and every one of them was held back. Only thirteen were also frozen as dangerous, so read every change before you approve it.
 
-The part that protects your own computer isn't released yet, but you can build it today with the line on your screen.
+To install the guard with Go, run the command on your screen.

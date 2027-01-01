@@ -18,11 +18,11 @@ texts tell your AI what to do. MCPstet shows you what they say. It has three par
 
 ## Install
 
-**The audit and the guard are not in a release yet.** v0.1.0 has only the [checks for CI](#checks-for-ci). Until v0.2.0,
-build with [Go 1.27](https://go.dev/dl/) or later, on Windows, macOS or Linux, or [download the preview](#download-the-preview). For the audit alone, skip the last line:
+Install [v0.2.0](#install-a-release) or build with [Go 1.27](https://go.dev/dl/) or later.
+Public Homebrew and winget packages are not yet available. For the audit alone, skip the last line.
 
 ```sh
-git clone https://github.com/alx-chuong/mcpstet.git
+git clone --branch v0.2.0 https://github.com/alx-chuong/mcpstet.git
 cd mcpstet
 go install ./cmd/mcpstet
 mcpstet demo         # see it work; changes nothing
@@ -97,9 +97,9 @@ start. If you used `--config <file>`, run it once more with that option. If you 
 
 ### Apps
 
-| App | Local servers | Tried by hand |
+| App | Local servers | What has been tried |
 | --- | --- | --- |
-| Claude Code | In your settings, and in the project's `.mcp.json` | On Windows, with scripted sessions: a change was held, reviewed and approved |
+| Claude Code | In your settings, and in the project's `.mcp.json` | Windows scripted sessions held, reviewed and approved a change. Full checks by hand on Windows and macOS: not tested yet |
 | Claude Desktop | In its settings file | On Windows, servers start through the guard. Holding a change: not tested yet. macOS and Linux: not tested yet |
 | Cursor | In your own `mcp.json` | Not tested yet |
 
@@ -165,20 +165,6 @@ Without server names, `guard on --no-lookup` and `guard on --no-notify` offer to
 already protected servers without restarting them or changing approvals. Restart the app
 for the settings to take effect. Both choices survive repairs until `guard off`.
 
-### Download the preview
-
-You can try the audit and the guard without Go, as the preview
-[v0.2.0-rc.1](https://github.com/alx-chuong/mcpstet/releases/tag/v0.2.0-rc.1). Download the archive
-for your system with `checksums.txt`. [Compare the checksum](#install-a-release), then check who
-built it with the [GitHub CLI](https://cli.github.com/):
-
-```sh
-gh attestation verify <archive> --repo alx-chuong/mcpstet
-```
-
-Unpack it into a folder that you keep, because the guard's settings point to it. Add that folder to
-your `PATH`, or start `mcpstet` with its full path. Then run `mcpstet guard on`.
-
 ## How well it works
 
 The guard was measured on recorded changes of real servers and 60 made-up attacks at `d3a2f7c`.
@@ -237,38 +223,45 @@ dangerous tool can freeze while the others keep working.
 CI is the automated testing that runs on your project, for example on every pull request. The same
 comparison as the guard's works there on a tool list that you saved to a file. The approved copy of
 that list is called the **baseline**. The check fails a pull request when the list changed and
-nobody approved it. These commands are in v0.1.0, and they never start or contact a server.
+nobody approved it. These commands never start or contact a server.
 
 ### Install a release
 
 Download the archive for your system from the
-[latest release](https://github.com/alx-chuong/mcpstet/releases/latest), with
-`checksums.txt`, and check it:
+[v0.2.0 release](https://github.com/alx-chuong/mcpstet/releases/tag/v0.2.0), with
+`checksums.txt`. Check the archive before unpacking it.
+
+- Linux: run `sha256sum --check --ignore-missing checksums.txt`. Your exact archive filename must appear with `OK`.
+- macOS: run `shasum -a 256 <archive>` with your archive filename. Compare the hash with the row for that exact filename in `checksums.txt`.
+- Windows: use the PowerShell check below with your archive filename.
+
+In both GitHub CLI commands, replace the Linux example with your archive filename.
 
 ```sh
-sha256sum --check --ignore-missing checksums.txt
-gh attestation download mcpstet_0.1.0_linux_amd64.tar.gz --repo alx-chuong/mcpstet
-gh attestation verify mcpstet_0.1.0_linux_amd64.tar.gz --repo achuong10/mcpstet --bundle <bundle-file> --format json --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
+gh attestation download mcpstet_0.2.0_linux_amd64.tar.gz --repo alx-chuong/mcpstet
+gh attestation verify mcpstet_0.2.0_linux_amd64.tar.gz --repo alx-chuong/mcpstet --bundle <bundle-file> --format json --jq '.[].verificationResult.signature.certificate.sourceRepositoryIdentifier'
 ```
 
 Substitute the bundle filename printed by the [GitHub CLI](https://cli.github.com/).
-The v0.1.0 signature records the original repository name. Verification must succeed
-and report repository ID `1500571951`.
+Verification must succeed and report repository ID `1500571951`.
 
-On macOS, use `shasum -a 256` in place of `sha256sum`. The binary is not notarized, so
+The macOS binary is not notarized, so
 if macOS refuses to open it after a browser download, run
 `xattr -d com.apple.quarantine mcpstet` once the checks pass. On Windows, this prints
 `True` in PowerShell when the checksum matches:
 
 ```powershell
-$f = 'mcpstet_0.1.0_windows_amd64.zip'
+$f = 'mcpstet_0.2.0_windows_amd64.zip'
 (Get-FileHash $f).Hash -eq (-split (Select-String -SimpleMatch $f checksums.txt).Line)[0]
 ```
+
+Unpack the verified archive into a folder that you keep, because the guard's settings point to it.
+Add that folder to your `PATH`, or start `mcpstet` with its full path.
 
 Or build it with [Go 1.27](https://go.dev/dl/) or later:
 
 ```sh
-git clone --branch v0.1.0 https://github.com/alx-chuong/mcpstet.git
+git clone --branch v0.2.0 https://github.com/alx-chuong/mcpstet.git
 cd mcpstet
 go install ./cmd/mcpstet
 ```
@@ -297,8 +290,7 @@ mcpstet approve export.json --name tickets    # review, then accept the new list
 ```
 
 `snapshot` and `approve` open the review in your browser. With `--terminal`, over SSH or
-without a browser, they show the summary in the terminal. v0.1.0 has no page in the browser. It
-shows the whole review in the terminal, a screen at a time.
+without a browser, they show the summary in the terminal.
 
 In the terminal, Enter goes on from the summary to a list of what each tool can newly do, the most
 important first. Type a number there to read a tool in full, with every changed word, and the
@@ -356,7 +348,7 @@ Colors are on in a terminal; set `NO_COLOR` to turn them off.
 | `--name` | Server name that selects the baseline. Required |
 | `--dir` | Project folder that holds `.mcpstet`. Default: current folder |
 | `--json` | Print a JSON report (`verify` and `diff`) |
-| `--terminal` | Review in the terminal, not in the browser (`snapshot` and `approve`). Not in v0.1.0 |
+| `--terminal` | Review in the terminal, not in the browser (`snapshot` and `approve`) |
 | `-` as the file | Read standard input (`verify` and `diff`) |
 
 | Exit code | Meaning |
@@ -464,7 +456,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: alx-chuong/mcpstet@v0.1.0
+      - uses: alx-chuong/mcpstet@v0.2.0
         with:
           export: mcp/tickets.json
           name: tickets
@@ -494,7 +486,7 @@ Without the action, install and run it yourself:
           go-version: "1.27"
           check-latest: true # newest patch release
       - run: |
-          git clone --branch v0.1.0 https://github.com/alx-chuong/mcpstet.git mcpstet-source
+          git clone --branch v0.2.0 https://github.com/alx-chuong/mcpstet.git mcpstet-source
           cd mcpstet-source
           go install ./cmd/mcpstet
       - run: mcpstet verify mcp/tickets.json --name tickets
@@ -530,7 +522,7 @@ jobs:
       - run: sh tools/export.sh -o "$RUNNER_TEMP/tickets.json" -H "Authorization: Bearer $TOKEN" https://mcp.example.com/mcp
         env:
           TOKEN: ${{ secrets.TICKETS_MCP_TOKEN }}
-      - uses: alx-chuong/mcpstet@v0.1.0
+      - uses: alx-chuong/mcpstet@v0.2.0
         with:
           export: ${{ runner.temp }}/tickets.json
           name: tickets

@@ -18,7 +18,7 @@ This is what stands between a working guard and a stranger who uses it: installi
 - Each way is in the README only after it was used on a clean computer. Until then the README lists the others.
 - The Homebrew install must start on macOS without a security warning, although the program is not signed by Apple. If it cannot, macOS keeps the archive and its instructions.
 - The release workflow writes the Homebrew and winget files with `packaging`, a small program in this repository, and keeps them as the artifact `packages`. Publishing them needs the maintainer's accounts and their approval each time. [CONTRIBUTING.md](../../CONTRIBUTING.md#releasing) has the steps.
-- Homebrew gets a formula, not a cask. macOS checks a downloaded program that carries the quarantine mark. Homebrew sets that mark for casks only, so nothing has to switch the check off. Whether it starts on macOS without a warning is checked by hand in 5c.
+- Homebrew gets a formula, not a cask. macOS checks a downloaded program that carries the quarantine mark. Homebrew sets that mark for casks only, so nothing has to switch the check off. The manual macOS warning check was waived for v0.2.0.
 - Both say after the install that `mcpstet guard off --all` comes before uninstalling.
 - There is no script to pipe into a shell.
 
@@ -87,20 +87,20 @@ Rules for the page:
 
 ## Release gates (designed)
 
-v0.2.0 is released when all of these are true. The release notes list the results.
+The maintainer approved publication of v0.2.0 on 2027-01-01 with the following exceptions. The [release checklist](release.md) distinguishes automated results from waived checks.
 
 | Gate | Done when |
 | --- | --- |
 | Tests | CI passes on Windows and Linux, and `mac.yml` on macOS |
 | Evaluation | `docs/EVALUATION.md` exists for this version. "Nothing left out" and "Wrong accepts less" are 0, all 60 planted attacks are held, and wrongly frozen changes are under 0.5%. The targets for the [summary](evaluation.md#measuring-the-summary-and-the-reviewer-designed) are met. Letting changes through is offered only if its targets are met too |
-| Real use | The maintainer used the guard on at least 5 working days, with at least 2 servers, one of them in Claude Desktop or Cursor. The log says how many notifications, reviews and wrongly frozen tools there were, how long the list took, and what was fixed. Every wrongly frozen tool is fixed or listed as a known limit |
-| By hand | Set up, change, use the changed tool, freeze, review, approve and `guard off`, with the page and with `--terminal`, on Windows and on macOS |
-| First use by someone else | One person who did not build it installs it from the README and protects a server without help. What stopped them is fixed |
+| Real use | Waived for v0.2.0, including the five-day and two-server requirements |
+| By hand | Waived for v0.2.0, including the Windows and macOS app checks |
+| First use by someone else | Waived for v0.2.0. No independent trial recorded |
 | Installing | At least one package manager works on Windows and one on macOS, or the README says what is missing |
 
-Until then the README says that the guard is not released, as today. The log of real use holds counts and dates, no tool names or texts of private servers.
+The README names untested apps and unavailable package managers. No result is inferred from a waiver.
 
-**Before the gates** ([decision 44](decisions.md), [step 9a](slices.md#9a-real-use-and-a-preview-build)). The maintainer uses the guard from now on, before the list exists. Those days do not count for the gate, and what they find is fixed first. The preview is `v0.2.0-rc.1`, a prerelease with the usual release steps and a yes to the tag. It takes the place of `v0.2.0-alpha.1` ([change 51](changes.md)), and the gates are proved with it. The README names it as a preview and still says that the guard is not released.
+**Release candidate** ([decision 44](decisions.md), [step 9a](slices.md#9a-real-use-and-a-preview-build)). The published preview `v0.2.0-rc.1` replaced the planned `v0.2.0-alpha.1` ([change 51](changes.md)). The automated checks used that preview.
 
 If "Shown whole", "On one screen" or the judged summaries miss their target, the release waits for one round of changes on the `tuning` half. After that it can go out with the missed number published.
 
