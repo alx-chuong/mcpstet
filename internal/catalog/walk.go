@@ -37,19 +37,38 @@ func Items(array jsontext.Value) []jsontext.Value {
 // Use Pointer only for paths that are needed: keys can be megabytes long, so
 // building a path for every value would let a small export stall the tool.
 func Walk(v jsontext.Value, visit func(path []string, v jsontext.Value)) {
-	walk(nil, v, visit)
+	walk(nil, v, visit, nil)
 }
 
-func walk(path []string, v jsontext.Value, visit func([]string, jsontext.Value)) {
-	visit(path, v)
+// WalkStrings visits the keys of each object at the object's path, then
+// its children in order. String values are visited at their own paths.
+// As in Walk, paths are reused between calls.
+func WalkStrings(v jsontext.Value, visit func(path []string, text string)) {
+	walk(nil, v, nil, visit)
+}
+
+func walk(path []string, v jsontext.Value, visit func([]string, jsontext.Value), text func([]string, string)) {
+	if visit != nil {
+		visit(path, v)
+	}
 	switch v.Kind() {
 	case '{':
-		for _, m := range Members(v) {
-			walk(append(path, m.Key), m.Value, visit)
+		members := Members(v)
+		if text != nil {
+			for _, m := range members {
+				text(path, m.Key)
+			}
+		}
+		for _, m := range members {
+			walk(append(path, m.Key), m.Value, visit, text)
 		}
 	case '[':
 		for i, item := range Items(v) {
-			walk(append(path, strconv.Itoa(i)), item, visit)
+			walk(append(path, strconv.Itoa(i)), item, visit, text)
+		}
+	case '"':
+		if text != nil {
+			text(path, Text(v))
 		}
 	}
 }
@@ -69,7 +88,7 @@ func Text(v jsontext.Value) string {
 }
 
 func open(v jsontext.Value) *jsontext.Decoder {
-	d := jsontext.NewDecoder(bytes.NewReader(v))
+	d := jsontext.NewDecoder(bytes.NewBuffer(v))
 	must(d.ReadToken())
 	return d
 }

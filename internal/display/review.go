@@ -493,6 +493,12 @@ func (p *places) addChanges(changes []diff.Change) {
 // addToolRefs counts schemas whose real content lives somewhere else and can
 // change while the export stays the same.
 func (p *places) addToolRefs(tool catalog.Tool) {
+	// Both keys contain a dollar sign. An escaped one can only be a
+	// Unicode escape. Check those definitions in full too.
+	if bytes.IndexByte(tool.Definition, '$') < 0 && !bytes.Contains(tool.Definition, []byte(`\u0024`)) {
+		return
+	}
+
 	catalog.Walk(tool.Definition, func(path []string, v jsontext.Value) {
 		if v.Kind() != '"' || len(path) == 0 {
 			return

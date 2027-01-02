@@ -12,6 +12,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"maps"
 	"os"
 	"path/filepath"
 	"slices"
@@ -152,16 +153,62 @@ func (s *Store) ReadState() (saved SavedState, err error) {
 // Approved returns the approved list and its raw file. A missing one is
 // fs.ErrNotExist.
 func (s *Store) Approved() (*catalog.Catalog, []byte, error) {
+	return (*ReviewReads)(nil).Approved(s)
+}
+
+// ReviewReads keeps the last successful decodes for one server during a
+// review. Every call still opens and reads the file. Only identical bytes
+// for the same server can reuse a decode. Use it on one goroutine, and
+// discard it with the review. A nil receiver keeps nothing.
+type ReviewReads struct {
+	id          string
+	rawApproved []byte
+	approved    *catalog.Catalog
+	held        Held
+}
+
+func (r *ReviewReads) server(id string) {
+	if r != nil && r.id != id {
+		*r = ReviewReads{id: id}
+	}
+}
+
+// Approved reads the approvals as Store.Approved does.
+func (r *ReviewReads) Approved(s *Store) (*catalog.Catalog, []byte, error) {
+	r.server(s.id)
 	raw, err := s.read(approvedFile)
 	if err != nil {
 		return nil, nil, err
+	}
+	if r != nil && r.approved != nil && bytes.Equal(raw, r.rawApproved) {
+		return copyApproved(r.approved), raw, nil
 	}
 	c, err := baseline.Decode(s.id, raw)
 	if err != nil {
 		return nil, nil, fmt.Errorf("%s: %w", approvedFile, err)
 	}
 	c.HasServerResult = true
+	if r != nil {
+		r.approved, r.rawApproved = copyApproved(c), bytes.Clone(raw)
+	}
 	return c, raw, nil
+}
+
+// The review owns the values it receives, including the raw bytes. Keep
+// the validated copies private so no caller can change a later read.
+func copyApproved(c *catalog.Catalog) *catalog.Catalog {
+	out := *c
+	out.Tools = copyTools(c.Tools)
+	out.Instructions = c.Instructions.Clone()
+	return &out
+}
+
+func copyTools(tools []catalog.Tool) []catalog.Tool {
+	out := slices.Clone(tools)
+	for i := range out {
+		out[i].Definition = out[i].Definition.Clone()
+	}
+	return out
 }
 
 // Unchanged returns ErrChanged if the approvals are not the reviewed ones.
@@ -279,6 +326,12 @@ func (h Held) Version() string { return h.version }
 
 // Held returns what waits for a review. A missing file means that nothing does.
 func (s *Store) Held() (Held, error) {
+	return (*ReviewReads)(nil).Held(s)
+}
+
+// Held reads what waits as Store.Held does.
+func (r *ReviewReads) Held(s *Store) (Held, error) {
+	r.server(s.id)
 	raw, err := s.read(heldFile)
 	if errors.Is(err, fs.ErrNotExist) {
 		return Held{}, nil
@@ -286,14 +339,37 @@ func (s *Store) Held() (Held, error) {
 	if err != nil {
 		return Held{}, err
 	}
-	h, t, err := decodeHeld(s.id, raw)
-	if err != nil {
-		return Held{}, fmt.Errorf("%s is damaged: %w", heldFile, err)
+	var h Held
+	if r != nil && r.held.Raw != nil && bytes.Equal(raw, r.held.Raw) {
+		h = r.held.copyWith(raw)
+	} else {
+		items, t, err := decodeHeld(s.id, raw)
+		if err != nil {
+			return Held{}, fmt.Errorf("%s is damaged: %w", heldFile, err)
+		}
+		h = Held{items, raw, t}
+		if r != nil {
+			r.held = h.copyWith(bytes.Clone(raw))
+		}
 	}
-	if t.notified.After(time.Now()) {
-		t.notified = time.Time{}
+	if h.notified.After(time.Now()) {
+		h.notified = time.Time{}
 	}
-	return Held{h, raw, t}, nil
+	return h, nil
+}
+
+func (h Held) copyWith(raw []byte) Held {
+	h.Raw = raw
+	h.since = maps.Clone(h.since)
+	h.Tools = copyTools(h.Tools)
+	if i := h.Instructions; i != nil {
+		h.Instructions = &gate.Instructions{Text: i.Text.Clone()}
+	}
+	h.Definitions = slices.Clone(h.Definitions)
+	for i := range h.Definitions {
+		h.Definitions[i].Content = h.Definitions[i].Content.Clone()
+	}
+	return h
 }
 
 // Unannounced counts the frozen items that the user has not been notified about,

@@ -230,7 +230,7 @@ func AllowedVersion(text string) string {
 // fromJSON returns the JSON values in data, leaving out requests and
 // notifications. Values may follow each other with or without spacing.
 func fromJSON(data []byte) ([]jsontext.Value, error) {
-	d := jsontext.NewDecoder(bytes.NewReader(data))
+	d := jsontext.NewDecoder(bytes.NewBuffer(data))
 	var responses []jsontext.Value
 	for n := 1; ; n++ {
 		start := d.InputOffset()
@@ -345,7 +345,7 @@ func Encode(v jsontext.Value) (jsontext.Value, error) {
 // CheckDepth rejects data that is not exactly one valid JSON value or that
 // nests deeper than limit. It stops at the first level past the limit.
 func CheckDepth(data []byte, limit int) error {
-	d := jsontext.NewDecoder(bytes.NewReader(data))
+	d := jsontext.NewDecoder(bytes.NewBuffer(data))
 	for {
 		_, err := d.ReadToken()
 		if err != nil {
@@ -472,7 +472,7 @@ func splitArray(array jsontext.Value) ([]jsontext.Value, error) {
 	if array.Kind() != '[' {
 		return nil, errors.New("tools is not an array")
 	}
-	d := jsontext.NewDecoder(bytes.NewReader(array))
+	d := jsontext.NewDecoder(bytes.NewBuffer(array))
 	if _, err := d.ReadToken(); err != nil {
 		return nil, err
 	}
