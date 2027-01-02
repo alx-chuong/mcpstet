@@ -36,6 +36,10 @@ type Tool struct {
 	Name        string
 	Definition  jsontext.Value
 	Fingerprint string
+
+	// Remember what newTool actually validated. The exported fields, even
+	// the bytes of Definition, may have changed since then.
+	checkedName, checkedFingerprint string
 }
 
 // Catalog is a complete tool list, sorted by the UTF-8 bytes of the names, and
@@ -296,6 +300,37 @@ func New(definitions []jsontext.Value) (*Catalog, error) {
 		}
 		c.Tools = append(c.Tools, tool)
 	}
+	return finish(c)
+}
+
+// Rebuild is New for tools that may already have been checked. It takes
+// ownership of the slice, but makes independent copies of the definitions.
+func Rebuild(tools []Tool) (*Catalog, error) {
+	if len(tools) > MaxTools {
+		return nil, fmt.Errorf("more than %d tools", MaxTools)
+	}
+	for i, t := range tools {
+		if t.checkedFingerprint != "" {
+			encoded := t.Definition.Clone()
+			sum := sha256.Sum256(encoded)
+			var digest [2 * sha256.Size]byte
+			hex.Encode(digest[:], sum[:])
+			if string(digest[:]) == t.checkedFingerprint[len("sha256:"):] {
+				tools[i].Definition = encoded
+				tools[i].Name, tools[i].Fingerprint = t.checkedName, t.checkedFingerprint
+				continue
+			}
+		}
+		tool, err := newTool(t.Definition)
+		if err != nil {
+			return nil, fmt.Errorf("tool %d: %w", i+1, err)
+		}
+		tools[i] = tool
+	}
+	return finish(&Catalog{Tools: tools})
+}
+
+func finish(c *Catalog) (*Catalog, error) {
 	slices.SortStableFunc(c.Tools, func(a, b Tool) int { return strings.Compare(a.Name, b.Name) })
 	for i := 1; i < len(c.Tools); i++ {
 		if c.Tools[i].Name == c.Tools[i-1].Name {
@@ -398,11 +433,9 @@ func newTool(definition jsontext.Value) (Tool, error) {
 		return Tool{}, err
 	}
 	sum := sha256.Sum256(encoded)
-	return Tool{
-		Name:        string(name),
-		Definition:  encoded,
-		Fingerprint: "sha256:" + hex.EncodeToString(sum[:]),
-	}, nil
+	t := Tool{Name: string(name), Definition: encoded, Fingerprint: "sha256:" + hex.EncodeToString(sum[:])}
+	t.checkedName, t.checkedFingerprint = t.Name, t.Fingerprint
+	return t, nil
 }
 
 // checkFormat recognizes common export mistakes, so the error can say what to
