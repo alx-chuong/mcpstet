@@ -1,6 +1,12 @@
 // Package words compares two texts word by word. It does no I/O.
 package words
 
+import (
+	"math/bits"
+	"slices"
+	"sync"
+)
+
 // Edit is one changed stretch, as byte ranges in the two texts.
 type Edit struct{ OldStart, OldEnd, NewStart, NewEnd int }
 
@@ -34,8 +40,17 @@ func (b *Budget) Diff(before, after string) []Edit {
 // DiffParts is Diff with the parts of each edit, which have a few unchanged
 // words between them.
 func (b *Budget) DiffParts(before, after string) [][]Edit {
-	old, new := Split(before), Split(after)
-	edits := b.diff(old, new)
+	var work *workspace
+	var old, new []string
+	if len(before) >= packedMin && len(after) >= packedMin {
+		work = buffers.Get().(*workspace)
+		old, new = split(before, work.old[:0]), split(after, work.new[:0])
+		work.old, work.new = old, new
+		defer work.release()
+	} else {
+		old, new = Split(before), Split(after)
+	}
+	edits := b.diff(old, new, work)
 	// The edits count tokens and are in order, so one pass gives the bytes.
 	o, n := offsets{list: old}, offsets{list: new}
 	for _, parts := range edits {
@@ -66,8 +81,9 @@ func (o *offsets) at(token int) int {
 }
 
 // Split cuts text into alternating words and blank runs.
-func Split(s string) []string {
-	var out []string
+func Split(s string) []string { return split(s, nil) }
+
+func split(s string, out []string) []string {
 	start := 0
 	for i := 1; i < len(s); i++ {
 		if isBlank(s[i]) != isBlank(s[i-1]) {
@@ -84,7 +100,7 @@ func Split(s string) []string {
 func isBlank(c byte) bool { return c == ' ' || c == '\t' || c == '\n' || c == '\r' }
 
 // diff compares two token lists and returns the parts of each edit in tokens.
-func (b *Budget) diff(before, after []string) [][]Edit {
+func (b *Budget) diff(before, after []string, work *workspace) [][]Edit {
 	start := 0
 	for start < len(before) && start < len(after) && before[start] == after[start] {
 		start++
@@ -104,18 +120,22 @@ func (b *Budget) diff(before, after []string) [][]Edit {
 		return [][]Edit{{{start, oldEnd, start, newEnd}}}
 	}
 	b.spent += int(need)
-
-	// common[i][j] is the longest common subsequence of before[i:] and after[j:].
+	// For unequal tokens, drop the old token whenever that preserves the
+	// longest common subsequence (LCS), including ties. Pack only large
+	// comparisons where the masks repay their setup cost.
+	var packed func(i, j int) bool
+	var common []int32
 	width := cols + 1
-	common := make([]int32, (rows+1)*width)
-	for i := rows - 1; i >= 0; i-- {
-		for j := cols - 1; j >= 0; j-- {
-			if before[start+i] == after[start+j] {
-				common[i*width+j] = common[(i+1)*width+j+1] + 1
-			} else {
-				common[i*width+j] = max(common[(i+1)*width+j], common[i*width+j+1])
-			}
+	if rows >= packedMin && cols >= packedMin && need >= 1<<18 {
+		packed = work.packedDeletions(before[start:oldEnd], after[start:newEnd])
+	} else {
+		common = lengths(before[start:oldEnd], after[start:newEnd])
+	}
+	drop := func(i, j int) bool {
+		if packed != nil {
+			return packed(i, j)
 		}
+		return common[(i+1)*width+j] >= common[i*width+j+1]
 	}
 
 	var edits [][]Edit
@@ -130,7 +150,7 @@ func (b *Budget) diff(before, after []string) [][]Edit {
 			if i < rows && j < cols && before[start+i] == after[start+j] {
 				break
 			}
-			if j == cols || i < rows && common[(i+1)*width+j] >= common[i*width+j+1] {
+			if j == cols || i < rows && drop(i, j) {
 				i++
 			} else {
 				j++
@@ -144,4 +164,107 @@ func (b *Budget) diff(before, after []string) [][]Edit {
 		}
 	}
 	return edits
+}
+
+func lengths(before, after []string) []int32 {
+	rows, cols := len(before), len(after)
+	// common[i][j] is the LCS length of before[i:] and after[j:].
+	width := cols + 1
+	common := make([]int32, (rows+1)*width)
+	for i := rows - 1; i >= 0; i-- {
+		for j := cols - 1; j >= 0; j-- {
+			if before[i] == after[j] {
+				common[i*width+j] = common[(i+1)*width+j+1] + 1
+			} else {
+				common[i*width+j] = max(common[(i+1)*width+j], common[i*width+j+1])
+			}
+		}
+	}
+	return common
+}
+
+const packedMin = 256
+
+// Reuse storage, never results. A comparison with packedMin tokens on
+// either side needs at least that many bytes on that side.
+type workspace struct {
+	old, new []string
+	matches  map[string][]uint64
+	bits     []uint64
+}
+
+var buffers = sync.Pool{New: func() any { return new(workspace) }}
+
+func (w *workspace) release() {
+	// Do not retain a very long text's storage or any input strings.
+	if cap(w.old) > 16384 || cap(w.new) > 16384 {
+		return
+	}
+	clear(w.old)
+	clear(w.new)
+	clear(w.matches)
+	buffers.Put(w)
+}
+
+// packedDeletions computes one LCS column at a time, starting at the end.
+// Bit k of column j is 1 if extending the last k old tokens to k+1
+// increases their LCS length with after[j:]. That increase is at most one.
+// The budget bounds the columns and match masks to one bit per cell each,
+// rounded up to whole words.
+func (s *workspace) packedDeletions(before, after []string) func(i, j int) bool {
+	width := (len(before) + 63) / 64
+	// About half the tokens are blanks and tend to repeat.
+	if s.matches == nil {
+		s.matches = make(map[string][]uint64, min(len(before), len(after))/2)
+	}
+	matches := s.matches
+	// At most len(after) masks, even when before is much longer.
+	if len(before) > len(after) {
+		for _, token := range after {
+			matches[token] = nil
+		}
+	}
+	n := (len(after) + 1) * width
+	total := n + min(len(before), len(after))*width
+	s.bits = slices.Grow(s.bits[:0], total)[:total]
+	table, masks := s.bits[:n], s.bits[n:]
+	clear(table[n-width:])
+	for i, token := range before {
+		mask, exists := matches[token]
+		if !exists && len(before) > len(after) {
+			continue
+		}
+		if mask == nil {
+			mask, masks = masks[:width], masks[width:]
+			clear(mask)
+			matches[token] = mask
+		}
+		k := len(before) - 1 - i
+		mask[k/64] |= 1 << (k % 64)
+	}
+	for j := len(after) - 1; j >= 0; j-- {
+		col := table[j*width:][:width]
+		prev := table[(j+1)*width:][:width]
+		match := matches[after[j]]
+		if match == nil {
+			copy(col, prev)
+			continue
+		}
+		// Each increase can move earlier to the first match after the
+		// preceding increase. Subtracting (prev << 1 | 1) borrows up to
+		// that match or the original increase, clearing its bit. A match
+		// beyond the last increase can add one more.
+		carry, borrow := uint64(1), uint64(0)
+		for w, p := range prev {
+			x := match[w] | p
+			diff, b := bits.Sub64(x, p<<1|carry, borrow)
+			col[w] = x &^ diff
+			carry, borrow = p>>63, b
+		}
+	}
+	last := len(before) - 1
+	return func(i, j int) bool {
+		k := last - i
+		return table[j*width+k/64]&(1<<(k%64)) == 0
+	}
 }
