@@ -46,3 +46,21 @@ medians. Also average each method's case medians per serverId before summing
 over servers for the equal-source outcome. Require both ratios at least 5x,
 exact parity, and report counts faster, slower and tied by strict comparisons.
 Publish no speed claim from synthetic cases. Results go in a separate commit.
+
+## Confirmation amendment
+
+The initial run is exploratory. Four median times fell on zero because of
+coarse timing or scheduling. Keep the initial measurements separately. Use
+only the confirmation below to judge the claim. No confirmation server was
+part of the exploratory sample.
+
+Keep the dataset, sorting, inclusion, output checks and 5x decision above,
+with the following changes. Drop every change from any serverId in the first
+256, then take the first 256 remaining rows in the same order. Preserve
+repeated sources within that fresh sample. Calibrate by doubling from one
+until **three consecutive batches** each take at least 20 ms at the same
+iteration count, capped at 1,048,576 iterations. Record seven rotating
+batches per case and method, and take their median. A zero median invalidates
+the run. In addition to serial, preallocated and four-way chunked validation,
+test two-way chunked and up-to-four-way chunking by approximate byte counts.
+The fastest of all five correct alternatives for each row remains the bar.
