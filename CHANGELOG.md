@@ -8,6 +8,10 @@ command line or the report format; the baseline format changes only with a new
 
 ## [Unreleased]
 
+### Changed
+
+- Reviews compare long, heavily edited descriptions faster while keeping the same word highlights and comparison limits.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

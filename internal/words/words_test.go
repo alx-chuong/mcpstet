@@ -28,6 +28,7 @@ func FuzzWordEdits(f *testing.F) {
 	f.Add("a  b", "a b")
 	f.Add("x y z x y z", "z y x")
 	f.Add("é \u00a0 a", "é a")
+	f.Add(strings.Repeat("a b ", 128)+"x", strings.Repeat("b a ", 128)+"y")
 	f.Fuzz(func(t *testing.T, before, after string) {
 		if strings.Join(Split(before), "") != before {
 			t.Fatal("tokens lost text")
