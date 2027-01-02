@@ -145,6 +145,8 @@ func (it Item) Frozen() bool { return it.frozen }
 
 // Subject is what a person decides about in one review.
 type Subject struct {
+	// Checks can share scans with the gate during a guard review.
+	Checks *risk.Checks
 	Server string
 	// Approved is what was approved before, or nil for a first review.
 	Approved, List *catalog.Catalog
@@ -198,7 +200,7 @@ func (s Subject) Review() (Review, error) {
 	if err != nil {
 		return Review{}, err
 	}
-	b := builder{first: r.First, allLoaders: s.Start != nil, held: s.Held, said: s.Opinions, decides: s.Decides, budget: new(words.Budget)}
+	b := builder{checks: s.Checks, first: r.First, allLoaders: s.Start != nil, held: s.Held, said: s.Opinions, decides: s.Decides, budget: new(words.Budget)}
 	_, err = render(func(w io.Writer) {
 		b.screen = w.(*screen)
 		if s.Start != nil {
@@ -283,6 +285,7 @@ func (it *Item) sameness() [sha256.Size]byte {
 
 // builder makes the items of one review, under one limit for all their text.
 type builder struct {
+	checks *risk.Checks
 	*screen
 	first bool
 	// allLoaders points out every tool that loads others.
@@ -355,7 +358,7 @@ func (b *builder) add(approved, list *catalog.Catalog, results []toolChange) {
 		tools = append(tools, t)
 	}
 	tools = append(tools, results...)
-	sideBySide(len(tools), func(i int) { tools[i].found = risk.Tool(tools[i].tool, tools[i].old) })
+	sideBySide(len(tools), func(i int) { tools[i].found = b.checks.Tool(tools[i].tool, tools[i].old) })
 	for _, t := range tools {
 		b.tool(t)
 	}
@@ -446,7 +449,14 @@ func (b *builder) tool(c toolChange) {
 	} else {
 		it.source.before = old.Definition
 	}
-	lines := ability.Tool(t, old, found, b.budget)
+	var plain []diff.Change
+	if old != nil {
+		plain = make([]diff.Change, len(changes))
+		for i, ch := range changes {
+			plain[i] = ch.Change
+		}
+	}
+	lines := ability.ToolChanges(t, old, found, b.budget, plain)
 	for _, l := range lines {
 		switch l.Kind {
 		case ability.MayDelete, ability.NotRuledOut, ability.OnlyAdds, ability.OnlyReads:
@@ -486,10 +496,6 @@ func (b *builder) tool(c toolChange) {
 	if old == nil {
 		hidden.addHidden(t.Name, "", t.Definition)
 	} else {
-		plain := make([]diff.Change, len(changes))
-		for i, ch := range changes {
-			plain[i] = ch.Change
-		}
 		hidden.addChanges(plain)
 	}
 	b.finish(it, hidden, refs, func(p printer) {

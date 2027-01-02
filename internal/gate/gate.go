@@ -151,13 +151,35 @@ func (s State) freezes(t catalog.Tool) bool {
 	return l != nil && s.dangerous(t, &l.Tool)
 }
 
-// dangerous is whether a change from one version to another freezes.
-func (s State) dangerous(t catalog.Tool, from *catalog.Tool) bool {
+// ReviewChecks scans what waits once. Parts uses the verdicts and the
+// display uses the full findings. A version that passed the check can
+// still freeze a tool separately, as in freezes.
+func (s State) ReviewChecks() *risk.Checks {
+	var waiting []catalog.Tool
+	for _, t := range s.Held.Tools {
+		if !s.served(t) {
+			waiting = append(waiting, t)
+		}
+	}
+	checks := risk.CheckTools(waiting, s.Approved)
+	for _, t := range waiting {
+		from := find(s.Approved.Tools, t.Name)
+		s.Verdicts.get(changeKey(t, from), func() []risk.Finding { return checks.Tool(t, from) })
+	}
+	return checks
+}
+
+func changeKey(t catalog.Tool, from *catalog.Tool) string {
 	key := t.Fingerprint
 	if from != nil {
 		key += " " + from.Fingerprint
 	}
-	return s.Verdicts.get(key, func() []risk.Finding { return risk.Tool(t, from) })
+	return key
+}
+
+// dangerous is whether a change from one version to another freezes.
+func (s State) dangerous(t catalog.Tool, from *catalog.Tool) bool {
+	return s.Verdicts.get(changeKey(t, from), func() []risk.Finding { return risk.Tool(t, from) })
 }
 
 // frozenInstructions is Frozen for the server's instructions.

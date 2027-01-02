@@ -37,6 +37,7 @@ go test ./internal/catalog -run '^$' -fuzz '^FuzzParse$' -fuzztime 20s
 go test ./internal/diff -run '^$' -fuzz '^FuzzCompare$' -fuzztime 20s
 go test ./internal/words -run '^$' -fuzz '^FuzzWordEdits$' -fuzztime 20s
 go test ./internal/risk -run '^$' -fuzz '^FuzzFindingPlaces$' -fuzztime 20s
+go test ./internal/risk -run '^$' -fuzz '^FuzzFilteredScan$' -fuzztime 20s
 go test ./internal/ability -run '^$' -fuzz '^FuzzEveryChangeHasALine$' -fuzztime 20s
 go test ./internal/ability -run '^$' -fuzz '^FuzzAnyDefinition$' -fuzztime 20s
 go test ./internal/ability -run '^$' -fuzz '^FuzzAcceptsLessIsTrue$' -fuzztime 20s

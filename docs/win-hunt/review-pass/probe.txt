@@ -1,0 +1,96 @@
+package main
+
+import (
+	"bytes"
+	"crypto/sha256"
+	"fmt"
+	"github.com/alx-chuong/mcpstet/internal/catalog"
+	"github.com/alx-chuong/mcpstet/internal/gate"
+	"github.com/alx-chuong/mcpstet/internal/guard"
+	"os"
+	"path/filepath"
+	"slices"
+	"testing"
+	"time"
+)
+
+func TestPinLatency(t *testing.T) {
+	var total int64
+	for i := range 64 {
+		t.Run(fmt.Sprintf("s%02d", i), func(t *testing.T) {
+			newDesk(t)
+			read := func(k int) *catalog.Catalog {
+				b, e := os.ReadFile(filepath.Join(os.Getenv("PIN"), "cases", fmt.Sprintf("%02d-%d.json", i, k)))
+				if e != nil {
+					t.Fatal(e)
+				}
+				c, e := catalog.Parse(b)
+				if e != nil {
+					t.Fatal(e)
+				}
+				c.HasServerResult = true
+				return c
+			}
+			a, b := read(0), read(1)
+			known := map[string]string{}
+			for _, tool := range a.Tools {
+				known[tool.Name] = tool.Fingerprint
+			}
+			var h gate.Held
+			for _, tool := range b.Tools {
+				if known[tool.Name] != tool.Fingerprint {
+					h.Tools = append(h.Tools, tool)
+				}
+			}
+			const id = "tickets"
+			s, e := guard.Create(id)
+			if e != nil {
+				t.Fatal(e)
+			}
+			if e = s.Approve(nil, a); e != nil {
+				t.Fatal(e)
+			}
+			_, e = s.MergeHeld(gate.Held{}, gate.State{Approved: a, Held: h}, nil)
+			s.Close()
+			if e != nil {
+				t.Fatal(e)
+			}
+			var ns []int64
+			var hash [32]byte
+			for j := range 6 {
+				var buf bytes.Buffer
+				var start time.Time
+				var elapsed time.Duration
+				var size int
+				r := reviewer{during: func() {
+					if elapsed == 0 {
+						elapsed = time.Since(start)
+						size = buf.Len()
+					}
+				}}
+				app := app{stdout: &buf, stderr: &buf, confirm: r}
+				in := guardInput{servers: []string{id}}
+				start = time.Now()
+				_, e := app.guardReview(in)
+				if e != nil || elapsed <= 0 || size < 20 {
+					t.Fatalf("no first prompt %v %d", e, size)
+				}
+				got := sha256.Sum256(buf.Bytes()[:size])
+				if j == 0 {
+					hash = got
+				} else {
+					if got != hash {
+						t.Fatal("unstable output")
+					}
+					ns = append(ns, elapsed.Nanoseconds())
+				}
+			}
+			slices.Sort(ns)
+			total += ns[2]
+			fmt.Printf("PIN %02d %x %d\n", i, hash, ns[2])
+		})
+	}
+	if !t.Failed() {
+		fmt.Printf("MEAN_MS %.6f\n", float64(total)/64e6)
+	}
+}

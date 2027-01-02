@@ -1,0 +1,46 @@
+package main
+
+import (
+	"encoding/json/v2"
+	"fmt"
+	"os"
+	"path/filepath"
+	"slices"
+	"strings"
+	"testing"
+)
+
+func TestPinData(t *testing.T) {
+	var info source
+	if err := json.Unmarshal(snapshot, &info); err != nil {
+		t.Fatal(err)
+	}
+	d, e := load(os.Getenv("HISTOR"), info)
+	if e != nil {
+		t.Fatal(e)
+	}
+	slices.SortFunc(d.changes, func(a, b *change) int { return strings.Compare(a.LabelID, b.LabelID) })
+	seen := map[string]bool{}
+	n := 0
+	for _, ch := range d.changes {
+		if ch.server.half() != tuning || seen[ch.ServerID] {
+			continue
+		}
+		l, e := d.read(ch)
+		if e != nil || len(holding(l.before, l.after).Tools) == 0 {
+			continue
+		}
+		seen[ch.ServerID] = true
+		for i, b := range [][]byte{l.servedFrom, l.servedNow} {
+			if e := os.WriteFile(filepath.Join(os.Getenv("PIN"), "cases", fmt.Sprintf("%02d-%d.json", n, i)), fmt.Appendf(nil, `{"tools":%s}`, b), 0600); e != nil {
+				t.Fatal(e)
+			}
+		}
+		fmt.Println(n, ch.LabelID, ch.ServerID)
+		n++
+		if n == 64 {
+			return
+		}
+	}
+	t.Fatal(n)
+}

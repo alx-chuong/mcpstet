@@ -18,7 +18,11 @@ const (
 )
 
 // Budget limits the comparisons of one review. The zero value is a full one.
-type Budget struct{ spent int }
+type Budget struct {
+	spent int
+	// Scratch for this review only. No words or edits survive a comparison.
+	common []uint16
+}
 
 // Diff finds the changed stretches between two texts, in order. It returns
 // none if the texts are equal, and one that covers the whole changed stretch
@@ -107,8 +111,16 @@ func (b *Budget) diff(before, after []string) [][]Edit {
 
 	// common[i][j] is the longest common subsequence of before[i:] and after[j:].
 	width := cols + 1
-	common := make([]int32, (rows+1)*width)
+	// With at most four million cells, the shorter dimension
+	// is at most 2,000. A subsequence cannot be longer
+	// than the shorter dimension. Reuse the table within this review.
+	if cap(b.common) < int(need) {
+		b.common = make([]uint16, need)
+	}
+	common := b.common[:need]
+	clear(common[rows*width:])
 	for i := rows - 1; i >= 0; i-- {
+		common[i*width+cols] = 0
 		for j := cols - 1; j >= 0; j-- {
 			if before[start+i] == after[start+j] {
 				common[i*width+j] = common[(i+1)*width+j+1] + 1

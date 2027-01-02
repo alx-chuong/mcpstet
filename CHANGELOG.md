@@ -8,6 +8,10 @@ command line or the report format; the baseline format changes only with a new
 
 ## [Unreleased]
 
+### Changed
+
+- `guard review` shows the first screen sooner by sharing checks within a review. It rereads the saved files before showing each decision and again before approval.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added

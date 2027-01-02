@@ -8,6 +8,7 @@ import (
 	"errors"
 	"fmt"
 	"maps"
+	"reflect"
 	"slices"
 	"strings"
 	"time"
@@ -107,6 +108,17 @@ func (r *reviewing) fromStart(err error, label string) error {
 	return failed(fmt.Errorf("%w; run mcpstet guard on %s to review it from the start", err, label))
 }
 
+// preparation keeps one server at most. All files are read again, including
+// settings, the AI check's records and definitions found in results.
+type preparation struct {
+	reads           guard.ReviewReads
+	id, label, says string
+	state           gate.State
+	said            guard.Opinions
+	decisions       []decision
+	decides         []bool
+}
+
 // waiting returns what waits for one server, the frozen parts first.
 func (r *reviewing) waiting(id, label string) ([]decision, error) {
 	store, err := guard.Open(id)
@@ -114,14 +126,15 @@ func (r *reviewing) waiting(id, label string) ([]decision, error) {
 		return nil, failed(err)
 	}
 	defer store.Close()
-	held, err := store.Held()
+	p := &r.prepared
+	held, err := p.reads.Held(store)
 	if err != nil {
 		return nil, r.fromStart(err, label)
 	}
 	if held.Count() == 0 {
 		return nil, nil
 	}
-	approved, rawApproved, err := store.Approved()
+	approved, rawApproved, err := p.reads.Approved(store)
 	if err != nil {
 		return nil, r.fromStart(err, label)
 	}
@@ -129,7 +142,16 @@ func (r *reviewing) waiting(id, label string) ([]decision, error) {
 	if err != nil {
 		return nil, r.fromStart(err, label)
 	}
-	state := store.Passed(gate.State{Approved: approved, Held: held.Held, Found: recorded, Verdicts: gate.Verdicts{}})
+	state := store.Passed(gate.State{Approved: approved, Held: held.Held, Found: recorded})
+	same := len(p.decisions) > 0 && p.id == id && p.label == label && p.says == held.Version() && reflect.DeepEqual(p.state, state)
+	inputs := state
+	var checks *risk.Checks
+	if same {
+		state.Verdicts = p.decisions[0].shown.Verdicts
+	} else {
+		state.Verdicts = gate.Verdicts{}
+		checks = state.ReviewChecks()
+	}
 	parts := state.Parts()
 	if len(parts) == 0 {
 		// A review that was interrupted approved all of it already.
@@ -140,9 +162,30 @@ func (r *reviewing) waiting(id, label string) ([]decision, error) {
 	}
 	since, says := held.Since(), held.Version()
 	said := opinionsOf(id, state)
-	about := page.About{Command: page.GuardReview, App: appName(appOf(id))}
+	about := page.About{Command: page.GuardReview}
+	if r.session != nil || r.tab != nil && r.tab.start != nil {
+		about.App = appName(appOf(id))
+	}
+	// The raw approvals and timestamps always come from this read. Only
+	// the derived presentation can survive a reload, and only when the
+	// whole checked state, version, server label and opinions still agree.
+	same = same && len(parts) == len(p.decisions) && reflect.DeepEqual(said, p.said)
 	var out []decision
-	for _, part := range parts {
+	var settings []bool
+	for i, part := range parts {
+		// The AI check settings can change even between decisions. Read
+		// them at every part, as for a freshly built review.
+		var decides bool
+		if same {
+			decides = decidesFor(id)
+			prev := p.decisions[i]
+			if _, stopped := stoppedText(prev.review); !stopped && decides == p.decides[i] {
+				prev.since, prev.shown, prev.rawApproved, prev.about = since, state, rawApproved, about
+				out = append(out, prev)
+				settings = append(settings, decides)
+				continue
+			}
+		}
 		d := decision{id: id, label: label, part: part, shown: state, rawApproved: rawApproved, others: len(parts) > 1, says: says, about: about, since: since}
 		sub := state
 		sub.Held = part
@@ -174,10 +217,15 @@ func (r *reviewing) waiting(id, label string) ([]decision, error) {
 		if stopped {
 			notes = append(notes, display.Note{Text: "The AI check stopped this before. It waits until you decide, also if the check finds nothing now."})
 		}
+		if !same {
+			decides = decidesFor(id)
+		}
+		settings = append(settings, decides)
 		d.review, err = display.Subject{
+			Checks: checks,
 			Server: label, Approved: approved, List: candidate,
 			Results: definitions(recorded, part.Definitions), Notes: notes, Held: true,
-			Opinions: said.Answers, NoOpinion: said.Problem, Decides: decidesFor(id),
+			Opinions: said.Answers, NoOpinion: said.Problem, Decides: decides,
 		}.Review()
 		if err != nil {
 			return nil, invalid(err)
@@ -197,6 +245,8 @@ func (r *reviewing) waiting(id, label string) ([]decision, error) {
 		}
 		out = append(out, d)
 	}
+	p.id, p.label, p.says, p.state, p.said = id, label, says, inputs, said
+	p.decisions, p.decides = out, settings
 	return out, nil
 }
 
@@ -216,6 +266,7 @@ func rowText(s display.Summary) display.Sentence {
 
 // reviewing is one run of guard review.
 type reviewing struct {
+	prepared preparation
 	app
 	// session is non-nil only for a page started from an app.
 	session context.Context

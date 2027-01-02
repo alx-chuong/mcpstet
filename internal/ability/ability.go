@@ -153,6 +153,16 @@ func (c *comparison) add(kind Kind, paths []jsontext.Pointer, what string, names
 // Tool describes a new or changed tool. approved is nil for a new one, and
 // found is what [risk.Tool] says about the two.
 func Tool(t catalog.Tool, approved *catalog.Tool, found []risk.Finding, b *words.Budget) []Line {
+	var changes []diff.Change
+	if approved != nil {
+		changes = diff.Values("", approved.Definition, t.Definition)
+	}
+	return ToolChanges(t, approved, found, b, changes)
+}
+
+// ToolChanges describes the same change as Tool using the differences
+// already computed by diff.Compare for this tool.
+func ToolChanges(t catalog.Tool, approved *catalog.Tool, found []risk.Finding, b *words.Budget, changes []diff.Change) []Line {
 	c := newComparison(t.Name, found, b)
 	if approved == nil {
 		kind, what := Says(t.Definition)
@@ -169,7 +179,7 @@ func Tool(t catalog.Tool, approved *catalog.Tool, found []risk.Finding, b *words
 		}
 	}
 	compared := false
-	for _, change := range diff.Values("", approved.Definition, t.Definition) {
+	for _, change := range changes {
 		if under(change.Path, "/inputSchema") {
 			// All of them at once, because they can depend on each other.
 			if !compared {

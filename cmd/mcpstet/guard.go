@@ -1114,11 +1114,11 @@ func restarted(s clients.Server) string {
 // newLoaders returns the findings for held tools that load other tools and
 // were not approved as such.
 func newLoaders(state gate.State) []risk.Finding {
-	before := map[string]bool{}
-	for _, f := range risk.Loaders(state.Approved) {
-		before[f.Tool] = true
-	}
-	return slices.DeleteFunc(risk.Loaders(&catalog.Catalog{Tools: state.Held.Tools}), func(f risk.Finding) bool { return before[f.Tool] })
+	loaders := risk.Loaders(&catalog.Catalog{Tools: state.Held.Tools})
+	return slices.DeleteFunc(loaders, func(f risk.Finding) bool {
+		i, ok := slices.BinarySearchFunc(state.Approved.Tools, f.Tool, func(t catalog.Tool, name string) int { return strings.Compare(t.Name, name) })
+		return ok && risk.LoadsTools(state.Approved.Tools[i])
+	})
 }
 
 func (a app) guardOff(c computer, in guardInput) (int, error) {

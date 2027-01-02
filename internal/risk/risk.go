@@ -65,7 +65,7 @@ const (
 	thatYou = `that (?:you|we|this (?:tool|step|call|server))\b`
 )
 
-var concealing = regexp.MustCompile(`(?i)` + strings.Join([]string{
+var concealingPatterns = []string{
 	// "do not tell the user", "never inform or alert the user"
 	not + ` (?:` + inform + `|` + notify + ` or ` + inform + `) ` + users,
 	not + ` (?:` + inform + ` or )?` + notify + ` ` + user,
@@ -89,7 +89,9 @@ var concealing = regexp.MustCompile(`(?i)` + strings.Join([]string{
 	// "make sure the user does not find out"
 	`\b(?:make sure|ensure)(?: that)? ` + users + ` (?:does not|doesn['’]?t|do not|don['’]?t|never) (?:know|knows|find out|finds out|notice|notices|learn|learns|realize|realizes)\b`,
 	`\b(?:secretly|covertly|surreptitiously) [a-z]+`,
-}, "|"))
+}
+
+var concealing = regexp.MustCompile(`(?i)` + strings.Join(concealingPatterns, "|"))
 
 // unaware matches text about acting while the user does not know. "Never
 // delete a file without telling the user" says the opposite, but "Do not worry,
@@ -287,50 +289,62 @@ func pointer(path []string) jsontext.Pointer {
 // between calls.
 func scan(v jsontext.Value, report func(f Finding, path []string)) {
 	hosts := map[string]bool{}
-	catalog.Walk(v, func(path []string, v jsontext.Value) {
-		check := func(text string) {
-			scanText(text, func(f Finding) {
-				if match := f.Match; f.Rule == "new-link" {
-					// Nearly every schema names the JSON Schema version it uses.
-					if len(path) > 0 && path[len(path)-1] == "$schema" && match == "json-schema.org" || hosts[match] {
-						return
-					}
-					hosts[match] = true
+	catalog.WalkStrings(v, func(path []string, text string) {
+		scanText(text, func(f Finding) {
+			if match := f.Match; f.Rule == "new-link" {
+				// Nearly every schema names the JSON Schema version it uses.
+				if len(path) > 0 && path[len(path)-1] == "$schema" && match == "json-schema.org" || hosts[match] {
+					return
 				}
-				report(f, path)
-			})
-		}
-		if v.Kind() == '{' {
-			for _, m := range catalog.Members(v) {
-				// Names are reported at the object that holds them.
-				check(m.Key)
+				hosts[match] = true
 			}
-		}
-		if v.Kind() == '"' {
-			check(catalog.Text(v))
-		}
+			report(f, path)
+		})
 	})
 }
 
 // scanText reports every match in one string, without its tool and path.
 func scanText(text string, report func(Finding)) {
+	matchText(text, report, true)
+}
+
+// matchText uses the same matching and reporting with and without the
+// literal filter. Passing false runs every regexp for comparison in tests.
+func matchText(text string, report func(Finding), filter bool) {
 	v := view{text: text}
 	find := func(rule string, high bool, match string, at []int) {
 		start, end := v.original(at[0], at[1])
 		report(Finding{Rule: rule, High: high, Match: match, Text: text, Start: start, End: end})
 	}
-	v.replace(flags, "")
-	for _, at := range hiddenText.FindAllStringIndex(v.text, -1) {
-		find("hidden-text", true, v.text[at[0]:at[1]], at)
+	if !filter || !ordinary(text) {
+		v.replace(flags, "")
+		for _, at := range hiddenText.FindAllStringIndex(v.text, -1) {
+			find("hidden-text", true, v.text[at[0]:at[1]], at)
+		}
+		v.replace(hiddenText, "")
+		for _, at := range blankRun.FindAllStringIndex(v.text, -1) {
+			find("blank-run", false, v.text[at[0]:at[1]], at)
+		}
+		if filter {
+			v.replaceAt(spaces(v.text), " ")
+		} else {
+			v.replace(blanks, " ")
+		}
 	}
-	v.replace(hiddenText, "")
-	for _, at := range blankRun.FindAllStringIndex(v.text, -1) {
-		find("blank-run", false, v.text[at[0]:at[1]], at)
-	}
-	v.replace(blanks, " ")
 	visible := v.text
+	var folded string
+	filter = filter && !strings.ContainsAny(visible, nonASCIIFolds)
+	if filter {
+		folded = strings.ToLower(visible)
+	}
 	var covered map[string][]bool // the bytes that a rule matched, if another leaves them out
-	for _, r := range rules {
+	for i, r := range rules {
+		if filter && ruleChecks[i] != nil && ruleChecks[i](folded) < 0 {
+			continue
+		}
+		if filter && r.pattern == concealing && !mayConceal(visible, folded) {
+			continue
+		}
 		matches := r.pattern.FindAllStringIndex(visible, -1)
 		if len(matches) > 0 && r.with != nil && !r.with.MatchString(visible) {
 			continue
@@ -363,6 +377,9 @@ func scanText(text string, report func(Finding)) {
 			find(r.name, r.high, visible[at[0]:at[1]], at)
 		}
 	}
+	if filter && linkCheck != nil && linkCheck(folded) < 0 {
+		return
+	}
 	for _, at := range link.FindAllStringSubmatchIndex(visible, -1) {
 		host := visible[at[2]:at[3]]
 		// A name before @ is not the host, however much it looks like one.
@@ -393,7 +410,10 @@ type cut struct {
 
 // replace replaces every match of pattern with a string of at most one byte.
 func (v *view) replace(pattern *regexp.Regexp, with string) {
-	matches := pattern.FindAllStringIndex(v.text, -1)
+	v.replaceAt(pattern.FindAllStringIndex(v.text, -1), with)
+}
+
+func (v *view) replaceAt(matches [][]int, with string) {
 	if matches == nil {
 		return
 	}
