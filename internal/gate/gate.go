@@ -305,16 +305,13 @@ func (s State) Merge(before, after Held) Held {
 // Candidate is the approved list with the held items put in, which is what a
 // person approves in a review. It has the version that was approved.
 func (s State) Candidate() (*catalog.Catalog, error) {
-	var definitions []jsontext.Value
+	tools := make([]catalog.Tool, 0, len(s.Approved.Tools)+len(s.Held.Tools))
 	for _, t := range s.Approved.Tools {
 		if find(s.Held.Tools, t.Name) == nil {
-			definitions = append(definitions, t.Definition)
+			tools = append(tools, t)
 		}
 	}
-	for _, t := range s.Held.Tools {
-		definitions = append(definitions, t.Definition)
-	}
-	c, err := catalog.New(definitions)
+	c, err := catalog.Rebuild(append(tools, s.Held.Tools...))
 	if err != nil {
 		return nil, err
 	}

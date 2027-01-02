@@ -8,6 +8,10 @@ command line or the report format; the baseline format changes only with a new
 
 ## [Unreleased]
 
+### Changed
+
+- Preparing a guard review reuses checked tool definitions when their bytes still match.
+
 ## [0.2.0] - 2027-01-01
 
 ### Added
